@@ -11,7 +11,7 @@ const grid = (page) => collection(page).locator("button[data-collection-album-id
 test.use({ viewport: { width: 1440, height: 900 },
   launchOptions: { args: ["--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle"] } });
 
-test("the nav search preserves Collection filters and opens the selected artist on a Batea shelf", async ({ page }, testInfo) => {
+test("the nav search preserves Collection filters and opens the selected artist in the 3D catalog", async ({ page }, testInfo) => {
   await openRail(page);
   await go(page, "Colección", 3);
   const library = collection(page);
@@ -34,7 +34,7 @@ test("the nav search preserves Collection filters and opens the selected artist 
   await finder.press("Enter");
 
   const artistQuery = finder;
-  await expect(library.getByRole("button", { name: "Quitar artista: Vértice Magnético" })).toBeVisible();
+  await expect(library.getByRole("button", { name: "Volver a Colección" })).toBeVisible();
   expect(await artistQuery.evaluate((node) => node === window.__sharedCollectionSearch)).toBe(true);
   await expect(library.getByRole("button", { name: "Buscar artista", exact: true })).toHaveCount(0);
   await expect(library.getByRole("button", { name: "Tu colección", exact: true })).toHaveCount(0);
@@ -44,39 +44,21 @@ test("the nav search preserves Collection filters and opens the selected artist 
   await expect(filterYear(page)).toBeVisible();
   await expect(suggestions(page)).toHaveCount(0);
   const artist = library.getByRole("region", { name: "Discos de Vértice Magnético", exact: true });
-  const tray = artist.locator("[data-batea-tray]");
-  await expect(tray).toBeVisible();
-  await expect(artist.locator("[data-artist-shelf]")).toHaveAttribute("data-artist-shelf-layout", "static");
-  await expect(artist.getByRole("button", { name: "Desplazamiento automático", exact: true })).toHaveCount(0);
-  const editions = tray.locator("button[data-batea-album-id]");
-  expect(await editions.evaluateAll((nodes) => nodes.every((node) => node.getAttribute("aria-label").includes("Vértice Magnético")))).toBe(true);
-  const ids = await editions.evaluateAll((nodes) => nodes.map((node) => node.dataset.bateaAlbumId));
-  expect(new Set(ids).size).toBe(ids.length);
+  const catalog = artist.getByTestId("artist-catalog-3d");
+  await expect(catalog).toBeVisible();
   await expect(grid(page).first()).toBeHidden();
-  const cards = await editions.evaluateAll((nodes) => {
-    const viewport = nodes[0].closest('[class*="viewport"]').getBoundingClientRect();
-    return nodes.flatMap((node, index) => {
-      const box = node.getBoundingClientRect();
-      const x = box.x + box.width / 2;
-      return x > viewport.left + 10 && x < viewport.right - 10 ? [{ index, x, y: box.y + box.height / 2 }] : [];
-    });
-  });
-  expect(cards.length).toBeGreaterThan(0);
-  const source = editions.nth(cards[0].index);
-  const id = await source.getAttribute("data-batea-album-id");
-  await page.mouse.move(cards[0].x, cards[0].y);
-  await expect(page.locator("[data-batea-flyout]")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("Coleccion-artista-batea-1440x900.png") });
-  await tray.evaluate((node) => node.addEventListener("click", (event) => {
-    window.__clickedArtistCase = event.target.closest("button[data-batea-album-id]");
-  }, { capture: true, once: true }));
-  await page.mouse.click(cards[0].x, cards[0].y);
+  const source = catalog.getByRole("button", { name: "Ver álbum", exact: true });
+  const id = await source.getAttribute("data-album-id");
+  await source.click();
   const detail = page.getByTestId("album-detail-page");
   await expect(detail).toHaveAttribute("data-album-id", id);
-  expect(await page.evaluate(() => window.__clickedArtistCase?.dataset.bateaAlbumId)).toBe(id);
   await detail.getByRole("button", { name: "Volver", exact: true }).click();
-  await expect(detail).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => document.activeElement === window.__clickedArtistCase)).toBe(true);
+  await expect(source).toBeFocused();
+  await library.getByRole("button", { name: "Volver a Colección" }).click();
+  await expect(library.getByRole("heading", { name: "Tu colección" })).toBeFocused();
+  await expect(filterGenre(page)).toHaveValue("electronic");
+  await expect(filterDecade(page)).toHaveValue("1990s");
+  await expect(grid(page).first()).toBeVisible();
 
   await finder.fill("vertice");
   await finder.press("Enter");
@@ -100,15 +82,15 @@ test("one nav search accepts artist, album, and combined words and can replace t
   const finder = savedSearch;
   await finder.fill("vertice");
   await suggestions(page).getByRole("option", { name: "Explorar artista Vértice Magnético", exact: true }).click();
-  const editions = library.getByTestId("artist-discography").locator("button[data-batea-album-id]");
+  const editions = library.getByTestId("artist-catalog-3d");
   await expect(library.getByTestId("artist-discography")).toHaveAttribute("data-artist-id", "demo-vertice");
-  await expect(editions.nth(1)).toBeVisible();
-  await expect(library.getByRole("button", { name: "Quitar artista: Vértice Magnético" })).toBeVisible();
+  await expect(editions).toBeVisible();
+  await expect(library.getByRole("button", { name: "Volver a Colección" })).toBeVisible();
   await finder.fill("satelite");
   await suggestions(page).getByRole("option", { name: "Explorar artista Satélite Sur", exact: true }).click();
   await expect(library.getByTestId("artist-discography")).toHaveAttribute("data-artist-id", "demo-satelite");
-  await expect(editions.first()).toBeVisible();
-  await expect(library.getByRole("button", { name: "Quitar artista: Satélite Sur" })).toBeVisible();
+  await expect(editions).toBeVisible();
+  await expect(library.getByRole("button", { name: "Volver a Colección" })).toBeVisible();
   await finder.fill("Vértice Magnético Neon Rooms");
   await finder.press("Enter");
   await expect(savedSearch).toHaveValue("Vértice Magnético Neon Rooms");

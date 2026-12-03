@@ -95,8 +95,8 @@ test("normal mock: artist profile is first, its three album previews show covers
   await input(page).press("Enter");
   await settledCollection(page);
   await expect(collection(page).getByTestId("artist-discography")).toHaveAttribute("data-artist-id", "demo-vertice");
-  await expect(collection(page).locator("[data-batea-tray]")).toBeVisible();
-  await expect(collection(page).getByRole("button", { name: "Quitar artista: Vértice Magnético", exact: true })).toBeVisible();
+  await expect(collection(page).getByTestId("artist-catalog-3d")).toBeVisible();
+  await expect(collection(page).getByRole("button", { name: "Volver a Colección", exact: true })).toBeVisible();
   await expect(grid(page).first()).toBeHidden();
   await expect(collection(page).getByRole("button", { name: "Buscar artista", exact: true })).toHaveCount(0);
   await expect(collection(page).getByRole("button", { name: "Tu colección", exact: true })).toHaveCount(0);

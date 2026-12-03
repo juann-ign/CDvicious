@@ -24,6 +24,7 @@ interface AlbumDetailPageProps {
   onLoad: (originEl: HTMLElement) => void;
   onPlay?: (originEl: HTMLElement, executePlayback: StartPlayExecution) => boolean | void;
   initialPlayError?: string | null;
+  playOnOpen?: boolean;
 }
 
 /** The scrollable legacy home has no rail content host. */
@@ -43,7 +44,7 @@ export function StandaloneAlbumDetailPage(props: AlbumDetailPageProps) {
   return createPortal(<div className={styles.standalone}><AlbumDetailPage {...props} /></div>, document.body);
 }
 
-export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayError = null }: AlbumDetailPageProps) {
+export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false }: AlbumDetailPageProps) {
   const [isCaseOpen, setIsCaseOpen] = useState(Boolean(initialPlayError));
   const [isPlayPending, setIsPlayPending] = useState(false);
   const [isOpeningForPlay, setIsOpeningForPlay] = useState(false);
@@ -201,6 +202,18 @@ export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayErr
     }
     beginPlay();
   }, [beginPlay, deviceId, failPlay, isReady, player]);
+
+  const playOnOpenRef = useRef(playOnOpen);
+  useEffect(() => {
+    if (!playOnOpenRef.current) return;
+    // Consume the request after mount effects settle. Strict Mode can replay
+    // those effects and clear the hinge's pending playback during cleanup.
+    const frame = requestAnimationFrame(() => {
+      playOnOpenRef.current = false;
+      handlePlay();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [handlePlay]);
 
   const handleOpened = useCallback(() => {
     hingeOpenRef.current = true;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRailActions } from "@/components/scroll/RailContext";
 import { useArtistCatalog } from "@/hooks/useArtistCatalog";
 import { useArtistGenres } from "@/hooks/useArtistGenres";
 import {
@@ -13,7 +12,7 @@ import {
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
 import { JewelCaseFront } from "./JewelCaseFront";
 import { useCatalogNavigation } from "./CatalogNavigation";
-import { CrateShelf } from "./CrateShelf";
+import { ArtistDiscography3D } from "./ArtistDiscography3D";
 import { GenreVerification, type VerifiedGenre } from "./GenreVerification";
 import type { AlbumItem } from "@/types/crate";
 import type { ArtistItem } from "@/types/artist";
@@ -32,8 +31,6 @@ export function CollectionChapter() {
   const [genrePanelOpen, setGenrePanelOpen] = useState(false);
   const genreSelect = useRef<HTMLSelectElement>(null);
   const { openAlbum } = useAlbumDetailActions();
-  const { stop, start } = useRailActions();
-  const dragLock = useRef(Symbol("artist-shelf-drag"));
   const { albums: cachedAlbums, collectionState, collectionError, collectionRetryAt, genresState, genresError, genresRetryAt, genresResolvedArtists, genresTotalArtists } = useCollectionCache();
   const albums = useMemo(() => cachedAlbums ?? [], [cachedAlbums]);
   const loading = collectionState === "loading" || (collectionState === "idle" && !cachedAlbums && authenticated !== false);
@@ -51,6 +48,9 @@ export function CollectionChapter() {
   const [year, setYear] = useState("all");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(0);
+  const savedPage = useRef({ page: 0, filters: "" });
+  const returnPending = useRef(false);
+  const gridHeading = useRef<HTMLHeadingElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const paginationRef = useRef({ page: 0, pageSize: 16, count: 0, anchorIndex: 0 });
   const anchorIdRef = useRef<string | null>(null);
@@ -243,9 +243,18 @@ export function CollectionChapter() {
         : genreState === "partial" ? `Géneros parciales · ${genresResolvedArtists} de ${genresTotalArtists} artistas consultados.`
           : genreState === "error" ? genreError?.message : null;
 
+  const filterKey = JSON.stringify([decade, genre, year]);
   useEffect(() => {
-    setPage(0);
-  }, [query, pickedAlbum?.id, decade, genre, year]);
+    if (returnPending.current && exploringArtist) return;
+    setPage(returnPending.current && savedPage.current.filters === filterKey ? savedPage.current.page : 0);
+    if (returnPending.current) {
+      returnPending.current = false;
+      gridHeading.current?.focus({ preventScroll: true });
+    }
+  }, [query, pickedAlbum?.id, filterKey, exploringArtist]);
+  useEffect(() => {
+    if (!exploringArtist && !query && !pickedAlbum) savedPage.current = { page, filters: filterKey };
+  }, [exploringArtist, filterKey, page, pickedAlbum, query]);
 
   // Keep the last usable page geometry while a temporarily short frame has no rows.
   const anchorPageSize = pageSize || paginationRef.current.pageSize;
@@ -283,9 +292,9 @@ export function CollectionChapter() {
     setDecade(value);
     if (!collectionYears(filterScope, value).some((option) => option.id === year)) setYear("all");
   };
-  const unselectArtist = () => {
+  const returnToCollection = () => {
+    returnPending.current = true;
     changeQuery("");
-    document.querySelector<HTMLElement>("[data-nav-catalog-search] input")?.focus({ preventScroll: true });
   };
   const applyVerification = (result: VerifiedGenre) => {
     setVerification((previous) => previous?.genre === result.genre ? {
@@ -295,8 +304,6 @@ export function CollectionChapter() {
     } : result);
     setGenre(result.genre);
   };
-  const grabArtistShelf = useCallback(() => stop(dragLock.current), [stop]);
-  const releaseArtistShelf = useCallback(() => start(dragLock.current), [start]);
   const hasActiveFilters = decade !== "all" || genre !== "all" || year !== "all";
 
   return (
@@ -307,8 +314,12 @@ export function CollectionChapter() {
       data-artist-exploring={exploringArtist}
     >
       <div className={styles.collectionMain}>
-      <div className={styles.controls}>
-      <h2 className={styles.title}>{artist ? "Discografía" : searchingCatalog || pickedAlbum ? "Resultados" : "Tu colección"}</h2>
+      <div className={styles.controls} data-discography={exploringArtist}>
+      {artist ? <header className={styles.discographyHeader}>
+        <button type="button" className={styles.pageButton} onClick={returnToCollection}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m7 3-5 5 5 5M2 8h12"/></svg> Volver a Colección</button>
+        <h2 className={styles.discographyTitle}>Discografía</h2>
+        <p>{artist.name}</p>
+      </header> : <h2 ref={gridHeading} tabIndex={-1} className={styles.title}>{searchingCatalog || pickedAlbum ? "Resultados" : "Tu colección"}</h2>}
 
       <div className={styles.toolbar}>
         <div className={`${styles.field} ${styles.genreField}`} onBlur={(event) => {
@@ -368,10 +379,7 @@ export function CollectionChapter() {
       </div>
       </div>
 
-      {(artist || hasActiveFilters) && <div className={styles.activeFilters} aria-label="Filtros activos">
-        {artist && <button type="button" className={styles.artistChip} aria-label={`Quitar artista: ${artist.name}`} onClick={unselectArtist}>
-          {artist.name} <span aria-hidden="true">×</span>
-        </button>}
+      {hasActiveFilters && <div className={styles.activeFilters} aria-label="Filtros activos">
         {genre !== "all" && <button type="button" aria-label={`Quitar género: ${genre}`} onClick={() => setGenre("all")}>Género: {genre} <span aria-hidden="true">×</span></button>}
         {decade !== "all" && <button type="button" aria-label={`Quitar década: ${decade}`} onClick={() => setDecade("all")}>Década: {decade === "unknown" ? "Sin fecha" : decade} <span aria-hidden="true">×</span></button>}
         {year !== "all" && <button type="button" aria-label={`Quitar año: ${year}`} onClick={() => setYear("all")}>Año: {year === "unknown" ? "Sin fecha" : year} <span aria-hidden="true">×</span></button>}
@@ -422,11 +430,9 @@ export function CollectionChapter() {
           {artistCatalog.error.message} <button type="button" className={styles.retryGenres} onClick={artistCatalog.retry}>Reintentar catálogo</button>
           {artistCatalog.error.status === 401 && <a href="/api/auth/login"> Conectar Spotify</a>}
         </div>}
-        {artistCatalog.loading && <p className={styles.artistNotice} role="status">Cargando discos…</p>}
-        {filteredArtist.length > 0 && artist && catalogHasOrder ? <CrateShelf key={artist.id} mode="ordered" startAt="center"
-          albums={filteredArtist} chapterIndex={3} active={authenticated === true} label="Páginas de los discos del artista"
-          onSelect={openAlbum} onGrabStart={grabArtistShelf} onGrabEnd={releaseArtistShelf} />
-          : !artistCatalog.loading && !artistCatalog.error && <div className={styles.emptyState} role="status">
+        {authenticated === true && !catalogHasOrder && <p className={styles.artistNotice} role="status">Cargando discos…</p>}
+        {artist && catalogHasOrder && <ArtistDiscography3D key={artist.id} albums={filteredArtist} active={artistActive} onOpen={openAlbum} />}
+        {!filteredArtist.length && (catalogHasOrder || authenticated === false) && !artistCatalog.error && <div className={styles.emptyState} role="status">
             {authenticated === false ? <p>Conectá Spotify para buscar artistas. <a href="/api/auth/login">Conectar Spotify</a></p>
               : !artist ? "Elegí un artista en el buscador." : artistAlbums.length ? "Sin resultados para estos filtros" : "Este artista no tiene álbumes disponibles."}
           </div>}

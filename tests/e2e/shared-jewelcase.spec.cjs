@@ -2,7 +2,7 @@ const { test, expect } = require("./support/qa-evidence.cjs");
 const { functionalFixture, findArtistEdition, go } = require("./support/b2-harness.cjs");
 
 const collection = (page) => page.getByRole("region", { name: "La Colección", exact: true });
-const scene = (page) => page.getByTestId("artist-discography").locator("[data-artist-shelf]");
+const scene = (page) => page.getByTestId("artist-discography").getByTestId("artist-catalog-3d");
 const detail = (page) => page.getByTestId("album-detail-page");
 const presentation = (page) => page.getByTestId("jewel-case-presentation");
 const collectionCard = (page) => collection(page).locator('[data-collection-album-id="mock-album-01"]').first();
@@ -212,7 +212,7 @@ test("shared-case: mock normal buscar artista, seleccionar, abrir la bisagra y r
   const requests = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/play") requests.push(request.postDataJSON()); });
   const source = await openArtist(page);
-  const id = await source.getAttribute("data-batea-album-id");
+  const id = await source.getAttribute("data-album-id");
   await source.click();
   await expect(detail(page)).toHaveAttribute("data-album-id", id);
   await detail(page).getByRole("button", { name: "Volver", exact: true }).click();
@@ -235,7 +235,7 @@ test("shared-case: mock normal buscar artista, seleccionar, abrir la bisagra y r
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0].uri).toBe(`spotify:album:${id}`);
   await go(page, "Colección", 3);
-  await expect(source).toHaveAttribute("data-batea-album-id", id);
+  await expect(source).toHaveAttribute("data-album-id", id);
   await expect(page.getByRole("button", { name: "Ir al capítulo Colección", exact: true })).toBeFocused();
 });
 

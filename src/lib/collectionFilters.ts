@@ -76,7 +76,7 @@ export function collectionYears(albums: readonly AlbumItem[], decade = "all"): C
   ...(counts.has("unknown") ? [{ id: "unknown", label: "SIN FECHA", count: counts.get("unknown")! }] : [])];
 }
 
-export function filterCollection(albums: readonly AlbumItem[], query: string, decade: string, genre: string, year = "all"): AlbumItem[] {
+export function filterCollection<T extends AlbumItem>(albums: readonly T[], query: string, decade: string, genre: string, year = "all"): T[] {
   const normalizedGenre = normalizeGenres([genre])[0];
   return albums.filter((album) => matchesSearchText(query, album.name, ...album.artists.map((artist) => artist.name))
     && (decade === "all" || collectionDecade(album.release_date) === decade)
