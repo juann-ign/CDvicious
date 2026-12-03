@@ -41,4 +41,3 @@ export function retargetDiscScroll(
   const momentum = Math.sign(velocity) * Math.min(Math.abs(velocity * duration), limit);
   return { from, to, startedAt, momentum, duration };
 }
-

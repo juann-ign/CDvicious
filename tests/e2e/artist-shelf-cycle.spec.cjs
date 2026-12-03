@@ -123,6 +123,16 @@ test("Artist 3D searches local titles and travels through intermediate positions
   await browse(page);
   await expect(stage(page).locator("canvas")).toBeVisible();
   const search = page.getByRole("combobox", { name: /Buscar álbum/ });
+  const module = catalog(page).getByRole("group", { name: /Recorrer discograf/ });
+  const [searchFace, controls, heading, back] = await Promise.all([
+    search.locator("..").boundingBox(),
+    module.boundingBox(),
+    page.getByRole("heading", { name: /^Discograf/ }).boundingBox(),
+    page.getByRole("button", { name: /^Volver a Colec/ }).boundingBox(),
+  ]);
+  expect(searchFace.width).toBe(360);
+  expect(Math.abs((searchFace.x + searchFace.width / 2) - (controls.x + controls.width / 2))).toBeLessThan(2);
+  expect(Math.abs((heading.y + heading.height / 2) - (back.y + back.height / 2))).toBeLessThan(2);
   const progress = catalog(page).locator("[data-position]");
   const searchRequests = [];
   page.on("request", (request) => {
