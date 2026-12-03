@@ -28,7 +28,6 @@ export function CollectionChapter() {
   const pickedAlbum = view.kind === "album" ? view.album : null;
   const exploringArtist = Boolean(artist);
   const searchingCatalog = view.kind === "grid" && Boolean(query.trim());
-  const [artistSearchSlot, setArtistSearchSlot] = useState<HTMLDivElement | null>(null);
   const [genrePanelOpen, setGenrePanelOpen] = useState(false);
   const genreSelect = useRef<HTMLSelectElement>(null);
   const { openAlbum } = useAlbumDetailActions();
@@ -318,14 +317,10 @@ export function CollectionChapter() {
       <div className={styles.controls} data-discography={exploringArtist}>
       {artist ? <header className={styles.discographyHeader}>
         <button type="button" className={styles.pageButton} onClick={returnToCollection}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m7 3-5 5 5 5M2 8h12"/></svg> Volver a Colección</button>
-        <div>
-          <h2 className={styles.discographyTitle}>Discografía</h2>
-          <p>{artist.name}</p>
-        </div>
+        <h2 className={styles.discographyTitle}>Discografía</h2>
+        <p>{artist.name}</p>
       </header> : <h2 ref={gridHeading} tabIndex={-1} className={styles.title}>{searchingCatalog || pickedAlbum ? "Resultados" : "Tu colección"}</h2>}
 
-      <div className={styles.catalogTools}>
-      {artist && <div ref={setArtistSearchSlot} className={styles.artistSearchSlot}/>}
       <div className={styles.toolbar}>
         <div className={`${styles.field} ${styles.genreField}`} onBlur={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setGenrePanelOpen(false);
@@ -383,7 +378,6 @@ export function CollectionChapter() {
         </label>
       </div>
       </div>
-      </div>
 
       {hasActiveFilters && <div className={styles.activeFilters} aria-label="Filtros activos">
         {genre !== "all" && <button type="button" aria-label={`Quitar género: ${genre}`} onClick={() => setGenre("all")}>Género: {genre} <span aria-hidden="true">×</span></button>}
@@ -437,7 +431,7 @@ export function CollectionChapter() {
           {artistCatalog.error.status === 401 && <a href="/api/auth/login"> Conectar Spotify</a>}
         </div>}
         {authenticated === true && !catalogHasOrder && <p className={styles.artistNotice} role="status">Cargando discos…</p>}
-        {artist && catalogHasOrder && <ArtistDiscography3D key={artist.id} albums={filteredArtist} active={artistActive} onOpen={openAlbum} searchSlot={artistSearchSlot} />}
+        {artist && catalogHasOrder && <ArtistDiscography3D key={artist.id} albums={filteredArtist} active={artistActive} onOpen={openAlbum} />}
         {!filteredArtist.length && (catalogHasOrder || authenticated === false) && !artistCatalog.error && <div className={styles.emptyState} role="status">
             {authenticated === false ? <p>Conectá Spotify para buscar artistas. <a href="/api/auth/login">Conectar Spotify</a></p>
               : !artist ? "Elegí un artista en el buscador." : artistAlbums.length ? "Sin resultados para estos filtros" : "Este artista no tiene álbumes disponibles."}

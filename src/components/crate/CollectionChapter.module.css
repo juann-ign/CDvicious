@@ -116,51 +116,49 @@
 }
 @media (prefers-reduced-motion: reduce) { .chapter *, .chapter *::before, .chapter *::after { transition: none !important; } }
 
+/* Keep the Artist readout on the reviewed scale. */
+.chapter[data-artist-exploring="true"] {
+  --text-control: 16px;
+  --text-caption: 15px;
+}
+.controls[data-discography="true"] { align-items: start; gap: 10px 26px; }
+.controls[data-discography="true"] .field select { height: 36px; }
+
 .discographyHeader {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: 32px auto;
   align-items: center;
-  gap: clamp(12px, 1.7vw, 28px);
+  gap: 2px 15px;
   min-width: 0;
 }
-.discographyHeader .pageButton { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.discographyHeader .pageButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 5px 9px;
+  box-shadow: inset 0 1px #eef5edb0, 0 1px #56695c;
+}
 .discographyHeader svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.discographyHeader .pageButton:hover { border-color: var(--metal-ink); box-shadow: inset 0 -2px #749b49; }
+.discographyHeader .pageButton:hover { border-color: var(--metal-ink); }
 .discographyHeader .pageButton:active { box-shadow: inset 0 2px 4px #24352c60; }
 .discographyTitle {
   margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid #60776a;
   color: var(--metal-ink);
-  font: var(--text-heading)/var(--leading-tight) var(--font-display);
+  font: 400 clamp(23px, 1.8vw, 29px)/1 var(--font-ui);
+  letter-spacing: .045em;
 }
 .discographyHeader p {
-  margin: 3px 0 0;
-  color: var(--metal-ink);
+  grid-column: 2;
+  margin: 0;
+  padding-left: 13px;
+  color: var(--metal-secondary);
   overflow-wrap: anywhere;
-  font: var(--text-reading)/var(--leading-tight) var(--font-ui);
+  font: var(--text-caption)/var(--leading-tight) var(--font-ui);
 }
-@media (max-width: 730px) {
-  .discographyHeader { flex-wrap: wrap; gap: 4px 10px; }
-}
-
-.catalogTools { display: flex; align-items: flex-end; justify-content: flex-end; gap: 14px; min-width: 0; }
-.artistSearchSlot { flex: 0 1 clamp(170px, 15vw, 250px); min-width: 150px; }
-.artistSearchSlot:empty { display: none; }
-.controls[data-discography="true"] { align-items: center; gap: 10px 26px; }
-.controls[data-discography="true"] .field select { height: 36px; }
-.discographyHeader { gap: 14px; }
-.discographyHeader .pageButton {
-  min-height: 32px;
-  padding: 5px 9px;
-  background: var(--metal-control);
-  box-shadow: inset 0 1px #eef5edb0, 0 1px #56695c;
-}
-.discographyHeader > div { min-width: 0; border-left: 1px solid #63776a90; padding-left: 14px; }
-.discographyTitle { font-size: clamp(22px, 2vw, 32px); }
-.discographyHeader p { margin-top: 1px; }
-@media (max-width: 1140px) {
+@media (max-width: 850px) {
   .controls[data-discography="true"] { flex-wrap: wrap; }
-  .catalogTools { flex-wrap: wrap; }
-}
-@media (max-width: 730px) {
-  .catalogTools { width: 100%; justify-content: flex-start; gap: 7px; }
-  .artistSearchSlot { flex: 1 1 100%; }
 }

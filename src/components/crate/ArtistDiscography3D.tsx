@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { supportsDiscFlightMotion } from "@/lib/discFlightGeometry";
 import { useAlbumTracks } from "@/hooks/useAlbumTracks";
 import { collectionYear } from "@/lib/collectionFilters";
@@ -21,7 +20,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onUnavailable: () =
 }
 
 type OpenAlbum = (album: ArtistRelease, origin: HTMLElement, playOnOpen?: boolean) => void;
-type Props = { albums: ArtistRelease[]; active: boolean; onOpen: OpenAlbum; searchSlot: HTMLDivElement | null };
+type Props = { albums: ArtistRelease[]; active: boolean; onOpen: OpenAlbum };
 
 function ArtistTrackList({ albumId, active }: { albumId: string; active: boolean }) {
   const { tracks, loading, error, errorMessage, canRetry, retry } = useAlbumTracks(albumId, active);
@@ -47,7 +46,7 @@ function ArtistTrackList({ albumId, active }: { albumId: string; active: boolean
   </section>;
 }
 
-export function ArtistDiscography3D({ albums, active, onOpen, searchSlot }: Props) {
+export function ArtistDiscography3D({ albums, active, onOpen }: Props) {
   const [choice, setChoice] = useState({ id: "", index: 0, navigation: null as DiscNavigation | null });
   const [presentedId, setPresentedId] = useState("");
   const [webgl, setWebgl] = useState(false);
@@ -166,7 +165,6 @@ export function ArtistDiscography3D({ albums, active, onOpen, searchSlot }: Prop
       event.preventDefault();
       event.stopPropagation();
     }}>
-    {searchSlot && createPortal(<ArtistAlbumSearch albums={albums} currentId={current.id} onChoose={seek}/>, searchSlot)}
     <div className={styles.viewer}
       onPointerMove={(event) => {
         const move = gesture.current;
@@ -187,6 +185,7 @@ export function ArtistDiscography3D({ albums, active, onOpen, searchSlot }: Prop
       onPointerCancel={(event) => finishDrag(event.pointerId)}
       onLostPointerCapture={(event) => finishDrag(event.pointerId)}
       onPointerLeave={(event) => { if (!gesture.current?.moved) finishDrag(event.pointerId); }}>
+      <ArtistAlbumSearch albums={albums} currentId={current.id} onChoose={seek}/>
       <div ref={stage} data-testid="artist-disc-stage" className={styles.stage} data-lenis-prevent data-dragging={dragging}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;

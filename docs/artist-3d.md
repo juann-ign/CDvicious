@@ -20,6 +20,6 @@ El desplazamiento normal dura 1.200 ms. Una curva quíntica mueve todos los disc
 
 El módulo de 660 px queda centrado debajo del rail. Cada segmento tiene un botón con nombre accesible. Las flechas recorren los segmentos con el foco y Enter confirma el viaje. Se puede previsualizar al arrastrar y confirmar al soltar. La marca verde sigue el índice continuo de Three.js.
 
-El buscador arriba del rail comparte la superficie VFD de Colección. Busca títulos con la normalización existente, compara tras 150 ms y prioriza coincidencias exactas. La X limpia la consulta local. Volver a Colección restaura filtros y paginación compatible, y devuelve el foco al encabezado.
+El buscador de 360 px comparte el eje del rail y la barra de segmentos. Usa la superficie VFD de Colección. Busca títulos con la normalización existente, compara tras 150 ms y prioriza coincidencias exactas. La X limpia la consulta local. Volver a Colección restaura filtros y paginación compatible, y devuelve el foco al encabezado.
 
 Las flechas conservan 1.200 ms. La selección directa usa 900–975 ms para uno o dos discos, hasta 1.200 ms para cinco, hasta 1.400 ms para diez y hasta 1.600 ms para saltos mayores. El trayecto comparte el easing quíntico y el retargeting desde el último fotograma. La ficha cambia al llegar y el lift se solapa con los últimos 125 ms.
