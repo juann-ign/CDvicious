@@ -92,7 +92,7 @@ test("Split balance normal mock: equipment grows within the available width, bot
     }
     inside(current.knob.rect, current.front, 2); expect(current.knob.hit).toBe(true);
     expect(current.scene).toEqual(previous.scene);
-    expect(current.footer.rect.height).toBe(128);
+    expect(current.footer.rect.height).toBe(76);
     expect(current.region.bottom).toBe(current.footer.rect.top);
     await hiddenFooter(page);
     await expect(page.getByTestId("lyrics-paper")).toBeInViewport({ ratio: 1 });

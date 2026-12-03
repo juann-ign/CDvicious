@@ -1,4 +1,5 @@
 .layer {
+  --physical-stage-recovery: calc(128px - var(--shell-player-height));
   position: fixed;
   inset: var(--shell-nav-height) 0 var(--shell-player-height);
   z-index: 10;
@@ -49,7 +50,7 @@
 .deckCluster {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 calc(100% - var(--physical-stage-recovery));
   flex-direction: column;
   width: 100%;
   min-height: 0;
@@ -64,10 +65,10 @@
 
   position: absolute;
   right: clamp(14px, calc(14px + (100vw - 1280px) * .05), 22px);
-  top: 48%;
+  top: calc((100% - var(--physical-stage-recovery)) * .48);
   z-index: 6;
   width: min(900px, max(590px, 42vw));
-  height: min(calc(100% - 32px), clamp(345px, 26.5vw, 575px));
+  height: min(calc(100% - var(--physical-stage-recovery) - 32px), clamp(345px, 26.5vw, 575px));
 
   opacity: var(--pSplit);
   transform-origin: 100% 58%;

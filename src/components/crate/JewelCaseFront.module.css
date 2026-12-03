@@ -48,15 +48,15 @@
 .edge { z-index: 3; }
 
 /* Keep all rows aligned while artist and genre metadata load independently. */
-.details { display: grid; flex: none; grid-template-rows: 18px 16px 15px; width: 100%; min-width: 0; height: 52px; box-sizing: border-box; padding-top: 3px; font-family: var(--font-ui); }
+.details { display: grid; flex: none; grid-template-rows: 18px 15px 14px; width: 100%; min-width: 0; height: 49px; box-sizing: border-box; padding-top: 2px; font-family: var(--font-ui); }
 .details strong, .ellipsis { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .details strong { font-size: var(--text-reading, 17px); font-weight: 400; line-height: 18px; color: #202d25; }
 .edition, .genre { display: flex; align-items: baseline; gap: 3px; min-width: 0; white-space: nowrap; }
-.edition { font-size: 16px; line-height: 16px; color: #34432e; }
+.edition { font-size: 15px; line-height: 15px; color: #34432e; }
 .fixed { flex: none; }
 .year, .genre { font-size: var(--text-caption, 14px); color: #42513b; }
 .year { font-variant-numeric: tabular-nums; }
-.genre { line-height: 15px; }
+.genre { line-height: 14px; }
 
 .case:hover,
 .case:focus-visible {

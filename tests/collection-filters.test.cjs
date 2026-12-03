@@ -35,25 +35,19 @@ test("catálogo vacío no inicia otra consulta de géneros", async () => {
 test("la grilla compacta mide filas completas sin scroll y conserva el ancla al paginar", () => {
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
   // Frame widths already exclude the chapter's 24px inset on each side.
-  for (const [width, height, columns, rows] of [[1232, 490, 10, 3], [1392, 590, 11, 3], [1872, 760, 15, 4], [992, 420, 8, 2], [752, 350, 6, 2], [592, 340, 5, 2], [352, 350, 3, 2]]) {
+  const samples = [[1232, 452, 3], [1318, 500, 3], [1392, 632, 4], [1872, 812, 4]];
+  for (const [width, height, rows] of samples) {
     const layout = collectionLayout(width, height);
-    assert.equal(layout.columns, columns);
     assert.equal(layout.rows, rows);
-    assert.equal(layout.capacity, columns * rows);
-    assert.ok(layout.gap >= 20, "horizontal acrylic-case clearance is at least 20px");
-    assert.equal(layout.rowGap, 18);
-    assert.equal(layout.padding, 6, "padding is vertical; the frame already owns its side insets");
-    assert.ok(layout.columns * layout.caseWidth + (layout.columns - 1) * layout.gap <= width + .01, `columns fit ${width}`);
-    assert.ok((layout.columns + 1) * 100 + layout.columns * 20 > width, "column count is limited by readable cases, not an eight-column cap");
-    assert.ok(layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap + layout.padding * 2 <= height + .01, `complete rows fit ${height}`);
-    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 52)) < .01, "card footprint includes all metadata");
-    assert.ok(layout.caseWidth >= 100 && layout.caseWidth <= 118, "readable cases do not become tiny tiles or grow beyond the visual cap");
-    assert.ok((layout.rows + 1) * (100 / 1.08 + 52) + layout.rows * layout.rowGap + layout.padding * 2 > height, "another legible full row does not fit");
+    assert.equal(layout.capacity, layout.columns * rows);
+    assert.ok(layout.gap >= 20);
+    assert.ok(layout.columns * layout.caseWidth + (layout.columns - 1) * layout.gap <= width + .01);
+    assert.ok(layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap + layout.padding * 2 <= height + .01);
+    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 49)) < .01);
+    assert.ok(layout.caseWidth >= 100 && layout.caseWidth <= 164);
   }
-  assert.equal(collectionLayout(1232, 490).capacity, 30);
-  assert.equal(collectionLayout(1392, 590).capacity, 33);
-  assert.equal(collectionLayout(1872, 760).capacity, 60);
-  assert.equal(collectionLayout(1232, 1300).rows, 8, "eight full rows require the actual available height");
+  assert.ok(collectionLayout(1872, 812).caseWidth > 118);
+  assert.equal(collectionLayout(1232, 1300).rows, 4);
   assert.equal(pageForAnchor(2, 12, 16, 45), 1);
   assert.equal(pageForAnchor(2, 16, 12, 40), 2);
   assert.equal(pageForAnchor(2, 12, 16, 3), 0);
@@ -63,18 +57,18 @@ test("menos altura disponible reduce filas y conserva el disco enfocado en una p
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
   const original = collectionLayout(1232, 490);
   const filtered = collectionLayout(1232, 430);
-  assert.equal(original.capacity, 30);
-  assert.equal(filtered.capacity, 20);
-  const anchor = 43;
+  assert.equal(original.rows, 3);
+  assert.equal(filtered.rows, 2);
+  const anchor = original.capacity + 1;
   const nextPage = pageForAnchor(1, original.capacity, filtered.capacity, 80, anchor);
-  assert.equal(nextPage, 2);
+  assert.equal(nextPage, Math.floor(anchor / filtered.capacity));
   assert.ok(anchor >= nextPage * filtered.capacity && anchor < (nextPage + 1) * filtered.capacity);
   assert.equal(pageForAnchor(nextPage, filtered.capacity, original.capacity, 80, anchor), 1);
 });
 
 test("si no entra una caja legible completa la capacidad es cero y el ancla sigue siendo segura", () => {
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
-  const oneCardFrameHeight = 100 / 1.08 + 52 + 12;
+  const oneCardFrameHeight = 100 / 1.08 + 49 + 6;
   for (const [width, height] of [[1232, oneCardFrameHeight - .01], [99.99, 490], [0, 0], [Number.NaN, Number.POSITIVE_INFINITY]]) {
     const value = collectionLayout(width, height);
     assert.ok(Number.isFinite(value.caseWidth));

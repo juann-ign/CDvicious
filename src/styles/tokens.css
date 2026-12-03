@@ -108,7 +108,7 @@
 
   /* LAYOUT */
   --shell-nav-height: 72px;
-  --shell-player-height: 128px;
+  --shell-player-height: 76px;
   --shell-content-height: calc(100dvh - var(--shell-nav-height) - var(--shell-player-height));
   --header-height: 72px;
   --content-max-width: 1500px;
@@ -147,3 +147,5 @@
   --booklet-open-tilt: -0.35deg;
   --booklet-open-duration: 620ms;
 }
+
+@media (max-width: 700px) { :root { --shell-player-height: 128px; } }

@@ -20,7 +20,7 @@ import { compareArtistEditions } from "@/lib/artistCaseLayout";
 import { collectionDecades, collectionGenres, collectionYears, filterCollection, normalizeGenres } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
 import { collectionLayout, pageForAnchor } from "@/lib/collectionLayout";
-import { exactAlbumSearch } from "@/lib/searchText";
+import { exactAlbumSearch, normalizeSearchText } from "@/lib/searchText";
 
 export function CollectionChapter() {
   const { authenticated, query, view, search, changeQuery, finishOpeningAlbum } = useCatalogNavigation();
@@ -46,6 +46,9 @@ export function CollectionChapter() {
   const [genre, setGenre] = useState("all");
   const [verification, setVerification] = useState<VerifiedGenre | null>(null);
   const [year, setYear] = useState("all");
+  const [localQuery, setLocalQuery] = useState("");
+  const [localTerm, setLocalTerm] = useState("");
+  const localSearch = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(0);
   const savedPage = useRef({ page: 0, filters: "" });
@@ -219,8 +222,27 @@ export function CollectionChapter() {
     const savedExact = exact.filter(({ id }) => savedIds.has(id));
     return savedExact.length ? savedExact : exact;
   }, [albums, gridAlbums, query, searchingCatalog]);
-  const filtered = useMemo(() => filterCollection(textMatches, "", decade, verificationActive ? "all" : genre, year)
-    .filter((album) => genreFilter(album)), [textMatches, decade, genre, year, verificationActive, genreFilter]);
+  useEffect(() => {
+    if (!localQuery) return;
+    const timer = window.setTimeout(() => setLocalTerm(normalizeSearchText(localQuery)), 180);
+    return () => window.clearTimeout(timer);
+  }, [localQuery]);
+
+  useEffect(() => {
+    if (authenticated === false) { setLocalQuery(""); setLocalTerm(""); }
+  }, [authenticated]);
+
+  const localActive = view.kind === "grid" && !searchingCatalog;
+  const savedMatches = useMemo(() => {
+    if (!localActive || !localTerm) return textMatches;
+    const weight = (album: AlbumItem) => {
+      const title = normalizeSearchText(album.name);
+      return title === localTerm ? 3 : title.startsWith(localTerm) ? 2 : title.includes(localTerm) ? 1 : 0;
+    };
+    return filterCollection(textMatches, localTerm, "all", "all").sort((a, b) => weight(b) - weight(a));
+  }, [localActive, localTerm, textMatches]);
+  const filtered = useMemo(() => filterCollection(savedMatches, "", decade, verificationActive ? "all" : genre, year)
+    .filter((album) => genreFilter(album)), [savedMatches, decade, genre, year, verificationActive, genreFilter]);
   const filteredArtist = useMemo(() => filterCollection(artistAlbums, "", decade, verificationActive ? "all" : genre, year)
     .filter((album) => genreFilter(album, artist?.id)), [artist?.id, artistAlbums, decade, genre, year, verificationActive, genreFilter]);
   const verificationArtists = useMemo(() => {
@@ -251,7 +273,7 @@ export function CollectionChapter() {
       returnPending.current = false;
       gridHeading.current?.focus({ preventScroll: true });
     }
-  }, [query, pickedAlbum?.id, filterKey, exploringArtist]);
+  }, [query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
   useEffect(() => {
     if (!exploringArtist && !query && !pickedAlbum) savedPage.current = { page, filters: filterKey };
   }, [exploringArtist, filterKey, page, pickedAlbum, query]);
@@ -319,7 +341,22 @@ export function CollectionChapter() {
         <button type="button" className={styles.pageButton} onClick={returnToCollection}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m7 3-5 5 5 5M2 8h12"/></svg> Volver a Colección</button>
         <h2 className={styles.discographyTitle}>Discografía</h2>
         <p>{artist.name}</p>
-      </header> : <h2 ref={gridHeading} tabIndex={-1} className={styles.title}>{searchingCatalog || pickedAlbum ? "Resultados" : "Tu colección"}</h2>}
+      </header> : <div className={styles.collectionHeading}>
+        <h2 ref={gridHeading} tabIndex={-1} className={localActive ? styles.srOnly : styles.title}>
+          {localActive ? "Tu colección" : "Resultados"}
+        </h2>
+        {localActive && <div className={styles.localSearch}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="m12 12 4 4"/></svg>
+          <input ref={localSearch} type="search" aria-label="Buscar en tu colección" placeholder="Buscar en tu colección"
+            value={localQuery} onChange={(event) => {
+              setLocalQuery(event.target.value);
+              if (!event.target.value) setLocalTerm("");
+            }} />
+          {localQuery && <button type="button" aria-label="Limpiar búsqueda local" onClick={() => {
+            setLocalQuery(""); setLocalTerm(""); localSearch.current?.focus();
+          }}>?</button>}
+        </div>}
+      </div>}
 
       <div className={styles.toolbar}>
         <div className={`${styles.field} ${styles.genreField}`} onBlur={(event) => {

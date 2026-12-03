@@ -123,7 +123,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
         });
         expect(bounds.top).toBe(bounds.headerBottom);
         expect(bounds.bottom).toBe(bounds.dockTop);
-        expect(bounds.dockHeight).toBe(128);
+        expect(bounds.dockHeight).toBe(76);
         expect(bounds.dockBottom).toBe(height);
         if (index > 1) expect(await playerGeometry(page)).toEqual(initial);
       }
@@ -143,7 +143,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
 for (const [width, height] of [[390, 844], [760, 900]]) {
   test.describe(`fallback ${width}x${height}`, () => {
     test.use({ viewport: { width, height } });
-    test("el frente físico conserva 128 px reservados y transportes visibles sin cambiar la pantalla inicial", async ({ page }) => {
+    test("el frente físico conserva el espacio reservado y transportes visibles sin cambiar la pantalla inicial", async ({ page }) => {
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-player-faceplate]")).toHaveCount(1);
       await expect(page.locator("[data-rail-ready]")).toHaveCount(0);
@@ -157,9 +157,9 @@ for (const [width, height] of [[390, 844], [760, 900]]) {
       expect(bounds.position).toBe("fixed");
       expect(bounds.bottom).toBe(height);
       expect(bounds.width).toBe(width);
-      expect(bounds.height).toBe(128);
-      expect(bounds.top).toBe(height - 128);
-      expect(bounds.reserved).toBeGreaterThanOrEqual(128);
+      expect(bounds.height).toBe(width <= 700 ? 128 : 76);
+      expect(bounds.top).toBe(height - (width <= 700 ? 128 : 76));
+      expect(bounds.reserved).toBeGreaterThanOrEqual(width <= 700 ? 128 : 76);
       expect(bounds.stageBox).toBe("border-box");
     });
   });

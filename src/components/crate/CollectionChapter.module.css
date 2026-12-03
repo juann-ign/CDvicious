@@ -162,3 +162,25 @@
 @media (max-width: 850px) {
   .controls[data-discography="true"] { flex-wrap: wrap; }
 }
+
+.collectionHeading { flex: 1 1 300px; min-width: 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.localSearch {
+  display: flex;
+  align-items: center;
+  max-width: 340px;
+  height: 38px;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid #576c5c;
+  background: var(--metal-control);
+  color: #213229;
+  box-shadow: inset 0 2px 4px #34483c40;
+}
+.localSearch:focus-within { outline: 2px solid #345937; outline-offset: 2px; }
+.localSearch svg { flex: 0 0 18px; width: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.localSearch input { flex: 1; width: 100%; min-width: 0; padding: 0; color: inherit; border: 0; background: transparent; font: var(--text-reading)/1.3 var(--font-ui); }
+.localSearch input:focus-visible { outline: none; }
+.localSearch input::placeholder { color: #34463c; opacity: 1; }
+.localSearch input::-webkit-search-cancel-button { display: none; }
+.localSearch button { width: 28px; height: 28px; flex: none; color: inherit; border: 1px solid #687e6b; border-radius: 0; background: var(--metal-control); cursor: pointer; }
