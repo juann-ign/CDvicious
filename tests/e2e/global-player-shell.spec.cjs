@@ -141,12 +141,12 @@ for (const [width, height] of sizes) {
       const selected = await findArtistEdition(page, "Vértice Magnético", "demo-vertice-album-0");
       const discography = page.getByTestId("artist-discography");
       await assertShell(page, width, height);
-      const scene = await discography.locator("[data-shelf-viewport]").boundingBox();
+      const scene = await discography.getByTestId("artist-catalog-3d").boundingBox();
       const jewelcase = await selected.boundingBox();
       expect(jewelcase.y).toBeGreaterThanOrEqual(scene.y - 1);
       expect(jewelcase.y + jewelcase.height).toBeLessThanOrEqual(scene.y + scene.height + 1);
       await page.screenshot({ path: testInfo.outputPath(`${prefix}-discography.png`), animations: "disabled" });
-      const albumId = await selected.getAttribute("data-batea-album-id");
+      const albumId = await selected.getAttribute("data-album-id");
       await selected.click();
       const detail = page.getByTestId("album-detail-page");
       await expect(detail).toHaveAttribute("data-album-id", albumId);
@@ -169,7 +169,7 @@ for (const [width, height] of sizes) {
       await page.screenshot({ path: testInfo.outputPath(`${prefix}-album.png`), animations: "disabled" });
       await page.keyboard.press("Escape");
       await expect(detail).toHaveCount(0);
-      await expect(selected).toHaveAttribute("data-batea-album-id", albumId);
+      await expect(selected).toHaveAttribute("data-album-id", albumId);
       await expect(selected).toBeFocused();
 
       await page.evaluate(() => {

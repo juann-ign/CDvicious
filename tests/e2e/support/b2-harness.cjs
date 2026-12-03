@@ -93,10 +93,15 @@ async function findArtistEdition(page, artistName, albumId) {
   await page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true }).fill(artistName);
   await page.getByRole("option", { name: `Explorar artista ${artistName}`, exact: true }).click();
   const shelf = page.getByTestId("artist-discography");
-  const box = shelf.locator(`button[data-batea-album-id="${albumId}"]`);
-  await expect(box).toBeAttached();
-  await shelf.locator("[data-batea-tray]").hover({ position: { x: 8, y: 8 } });
-  return box;
+  const open = shelf.getByRole("button", { name: "Ver álbum", exact: true });
+  await expect(open).toBeVisible({ timeout: 30000 });
+  const next = shelf.getByRole("button", { name: "Álbum siguiente", exact: true });
+  for (let moves = 0; moves < 100 && await open.getAttribute("data-album-id") !== albumId; moves++) {
+    await expect(next).toBeEnabled();
+    await next.click();
+  }
+  await expect(open).toHaveAttribute("data-album-id", albumId);
+  return open;
 }
 
 module.exports = { test, expect, collection, booklet, lyricFaces, cards, functionalFixture, openRail, go, findArtistEdition, installMock, setTrack, visibleLyrics, saveEvidence, observeHttp };
