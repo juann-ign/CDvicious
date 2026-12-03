@@ -9,9 +9,9 @@ import { AlbumDetailPage } from "./AlbumDetailPage";
 import { RailFlyingDisc } from "./RailFlyingDisc";
 import styles from "./AlbumDetailNavigation.module.css";
 
-type Selection = { album: AlbumItem; origin: HTMLElement; sourceChapter: number; error?: string };
+type Selection = { album: AlbumItem; origin: HTMLElement; sourceChapter: number; playOnOpen?: boolean; error?: string };
 type Actions = {
-  openAlbum: (album: AlbumItem, origin: HTMLElement) => void;
+  openAlbum: (album: AlbumItem, origin: HTMLElement, playOnOpen?: boolean) => void;
   closeAlbum: (restoreFocus?: boolean) => boolean;
   recoverAlbum: (selection: Selection, error: string) => void;
 };
@@ -32,9 +32,9 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
     current.current = next;
     setSelection(next);
   }, []);
-  const openAlbum = useCallback((album: AlbumItem, origin: HTMLElement) => {
+  const openAlbum = useCallback((album: AlbumItem, origin: HTMLElement, playOnOpen = false) => {
     if (current.current || getPlaybackState().busy) return;
-    select({ album, origin, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
+    select({ album, origin, playOnOpen, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
   }, [select]);
   const closeAlbum = useCallback((restoreFocus = true) => {
     const entry = current.current;
@@ -51,7 +51,7 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
     return true;
   }, [select]);
   const recoverAlbum = useCallback((entry: Selection, error: string) => {
-    select({ ...entry, error });
+    select({ ...entry, playOnOpen: false, error });
   }, [select]);
   const actions = useMemo(() => ({ openAlbum, closeAlbum, recoverAlbum }), [openAlbum, closeAlbum, recoverAlbum]);
   return <AlbumDetailActions.Provider value={actions}>
@@ -88,7 +88,7 @@ export function AlbumDetailHost() {
 
   return <>
     {selection && <div ref={host} className={styles.host} data-album-detail-host data-lenis-prevent>
-      <AlbumDetailPage key={selection.album.id} album={selection.album} initialPlayError={selection.error}
+      <AlbumDetailPage key={selection.album.id} album={selection.album} initialPlayError={selection.error} playOnOpen={selection.playOnOpen}
         onClose={() => closeAlbum()} onLoad={() => closeAlbum(false)}
         onPlay={(origin, execution) => launch(selection.album, origin, execution, {
           sourceChapter: selection.sourceChapter,
