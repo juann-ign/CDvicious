@@ -61,7 +61,7 @@
 }
 
 .stack li:first-child button { left: 0; width: var(--face); }
-.stack li button:is(:hover, :focus-visible) { z-index: auto; }
+.stack li button:is(:hover, :focus-visible) { transform: none; z-index: auto; }
 
 .stack li button [data-jewel-material] {
   inset: 0 0 auto auto;

@@ -12,6 +12,7 @@ test("explores Music genres, inspects the fifth cover and opens the exact album"
   const album = electronic.getByRole("button").nth(4);
   const name = (await album.getAttribute("aria-label")).split(" — ").at(-1);
   await album.hover();
+  await expect(album).toHaveCSS("transform", "none");
   await expect(album.locator("[data-jewel-material]")).toHaveCSS("z-index", "6");
   await page.screenshot({ path: info.outputPath("generos-1440x900.png") });
   await album.click();
