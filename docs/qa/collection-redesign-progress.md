@@ -44,4 +44,6 @@ El grupo muestra hasta cinco álbumes existentes, favoreciendo portadas disponib
 - Evidencia en `.qa/collection-review/genres-verified/`, `.qa/collection-review/genre-reduced/` y `.qa/collection-review/genre-regression/`. El mock de revisión queda en el puerto 3026. Para volver a levantarlo desde este worktree en PowerShell, usar `$env:NEXT_PUBLIC_SPOTIFY_MOCK='1'; $env:NEXT_PUBLIC_ENABLE_RAIL='1'; npx.cmd --no-install next dev -H 127.0.0.1 -p 3026`.
 - El fallo anterior de `global-player-shell` a 1280 px se comprobó también contra la base. La clasificación con Spotify real necesita una sesión autorizada y un índice MusicBrainz validado antes de considerar verificada su cobertura.
 
+El ajuste final de Colección usa etiquetas de 15 px y controles de 16 px en género, década y año. Los controles conservan su altura de 40 px. Las capturas `final-1280x720.png`, `final-1440x900.png`, `genres-1280x720.png` y `genres-1440x900.png` muestran el ajuste en el mock.
+
 La primera regresión del frente detectó un desplazamiento vertical del equipo al reducir la altura del shell. Se desacopló la altura de la escena física de la reserva del VFD. La prueba de geometría de Deck y Split pasó al repetirla, y la suite unitaria pasó con 322 pruebas.

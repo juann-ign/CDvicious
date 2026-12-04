@@ -51,6 +51,8 @@
 .genreExplorerStatus p { margin: 3px 0; }
 .field select { cursor: pointer; }
 .field select:hover { border-color: #2b4734; }
+.controls:not([data-discography="true"]) .field { font-size: 15px; color: #243527; }
+.controls:not([data-discography="true"]) .field :is(select, .genreExplorerButton) { font-size: 16px; }
 .search { background: var(--color-vfd-bg); color: var(--color-phosphor); box-shadow: inset 0 2px 5px #0009, 0 1px #e2e9e092; font-size: var(--text-reading, 17px); }
 .search::placeholder { color: #94aa78; opacity: 1; }
 .field select option { background: #d3dbd2; color: var(--metal-ink); }
