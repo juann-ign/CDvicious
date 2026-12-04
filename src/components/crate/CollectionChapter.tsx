@@ -40,6 +40,7 @@ export function CollectionChapter() {
   const loading = collectionState === "loading" || (collectionState === "idle" && !cachedAlbums && authenticated !== false);
   const loadingGenres = genresState === "loading";
   const [isActiveChapter, setIsActiveChapter] = useState(false);
+  const wasActiveChapter = useRef(false);
   const artistActive = isActiveChapter && exploringArtist && authenticated === true;
   const artistCatalog = useArtistCatalog(artist?.id, "album", artistActive);
   const artistGenres = useArtistGenres(artist?.id, artistActive);
@@ -114,8 +115,14 @@ export function CollectionChapter() {
 
   useEffect(() => {
     setGenrePanelOpen(false);
-    setGenreExplorerOpen(false);
   }, [isActiveChapter, artist?.id, pickedAlbum?.id]);
+
+  useEffect(() => {
+    if (wasActiveChapter.current && !isActiveChapter) setGenreExplorerOpen(false);
+    wasActiveChapter.current = isActiveChapter;
+  }, [isActiveChapter]);
+
+  useEffect(() => { setGenreExplorerOpen(false); }, [artist?.id, pickedAlbum?.id]);
 
   useEffect(() => {
     const railRoot = document.querySelector<HTMLElement>(
