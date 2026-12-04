@@ -14,10 +14,11 @@ import { JewelCaseFront } from "./JewelCaseFront";
 import { useCatalogNavigation } from "./CatalogNavigation";
 import { ArtistDiscography3D } from "./ArtistDiscography3D";
 import { GenreVerification, type VerifiedGenre } from "./GenreVerification";
+import { CollectionGenreExplorer } from "./CollectionGenreExplorer";
 import type { AlbumItem } from "@/types/crate";
 import type { ArtistItem } from "@/types/artist";
 import { compareArtistEditions } from "@/lib/artistCaseLayout";
-import { collectionDecades, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres } from "@/lib/collectionFilters";
+import { collectionDecades, collectionGenreGroups, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
@@ -31,6 +32,8 @@ export function CollectionChapter() {
   const searchingCatalog = view.kind === "grid" && Boolean(query.trim());
   const [genrePanelOpen, setGenrePanelOpen] = useState(false);
   const genreSelect = useRef<HTMLSelectElement>(null);
+  const genreExplorerTrigger = useRef<HTMLButtonElement>(null);
+  const [genreExplorerOpen, setGenreExplorerOpen] = useState(false);
   const { openAlbum } = useAlbumDetailActions();
   const { albums: cachedAlbums, collectionState, collectionError, collectionRetryAt, genresState, genresError, genresRetryAt, genresResolvedArtists, genresTotalArtists } = useCollectionCache();
   const albums = useMemo(() => cachedAlbums ?? [], [cachedAlbums]);
@@ -111,6 +114,7 @@ export function CollectionChapter() {
 
   useEffect(() => {
     setGenrePanelOpen(false);
+    setGenreExplorerOpen(false);
   }, [isActiveChapter, artist?.id, pickedAlbum?.id]);
 
   useEffect(() => {
@@ -220,6 +224,7 @@ export function CollectionChapter() {
   const filterScope = artist ? artistAlbums : gridAlbums;
   const decades = useMemo(() => collectionDecades(filterScope), [filterScope]);
   const topGenres = useMemo(() => collectionGenres(filterScope), [filterScope]);
+  const genreGroups = useMemo(() => genreExplorerOpen ? collectionGenreGroups(albums) : [], [albums, genreExplorerOpen]);
   const years = useMemo(() => collectionYears(filterScope, decade), [filterScope, decade]);
   const verificationActive = verification?.genre === genre ? verification : null;
   const matchingIds = useMemo(() => new Set(verificationActive?.matchedArtistIds), [verificationActive]);
@@ -278,6 +283,9 @@ export function CollectionChapter() {
       : genreState === "unavailable" ? "Spotify no informó géneros en las fichas de estos artistas."
         : genreState === "partial" ? `Géneros parciales · ${genresResolvedArtists} de ${genresTotalArtists} artistas consultados.`
           : genreState === "error" ? genreError?.message : null;
+  const explorerNotice = loading ? "Cargando colección…"
+    : collectionError && !albums.length ? collectionError.message
+      : genresState === "idle" && albums.length ? "Preparando géneros…" : genreNotice;
 
   const filterKey = JSON.stringify([decade, genre, year]);
   const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
@@ -383,7 +391,7 @@ export function CollectionChapter() {
       </div>}
 
       <div className={styles.toolbar}>
-        <div className={`${styles.field} ${styles.genreField}`} onBlur={(event) => {
+        {artist ? <div className={`${styles.field} ${styles.genreField}`} onBlur={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setGenrePanelOpen(false);
         }} onKeyDown={(event) => {
           if (event.key !== "Escape" || !genrePanelOpen) return;
@@ -422,7 +430,13 @@ export function CollectionChapter() {
               Reintentar géneros
             </button>}
           </div>}
-        </div>
+        </div> : <div className={`${styles.field} ${styles.genreField}`}>
+          <span>Género</span>
+          <button ref={genreExplorerTrigger} type="button" className={styles.genreExplorerButton} data-collection-genre={genre}
+            aria-haspopup="dialog" aria-label="Explorar géneros" onClick={() => setGenreExplorerOpen(true)}>
+            <span>{genre === "all" ? "Explorar géneros" : genre}</span><span aria-hidden="true">▾</span>
+          </button>
+        </div>}
         <label className={styles.field}>
           <span>Década de edición</span>
           <select value={decade} onChange={(event) => changeDecade(event.target.value)} aria-label="Filtrar por década">
@@ -439,6 +453,22 @@ export function CollectionChapter() {
         </label>
       </div>
       </div>
+
+      {genreExplorerOpen && !artist && <CollectionGenreExplorer groups={genreGroups} selected={genre}
+        onClose={() => setGenreExplorerOpen(false)}
+        onFilter={(id) => { setVerification(null); setGenre(id); }}
+        onAlbum={(album) => {
+          const origin = genreExplorerTrigger.current;
+          if (origin) openAlbum(album, origin);
+        }}
+        status={(explorerNotice || canRetryGenres) ? <div className={styles.genreExplorerStatus}>
+          {explorerNotice && <p role="status">{explorerNotice}{(genreError?.status === 401 || collectionError?.status === 401) && <a href="/api/auth/login"> Conectar Spotify</a>}</p>}
+          {canRetryGenres && <button type="button" className={styles.retryGenres}
+            onClick={handleLoadGenres} disabled={genreWait > 0 || !albums.length}>
+            {genreWait ? `Reintentar en ${genreWait} s` : "Reintentar géneros"}
+          </button>}
+        </div> : undefined}
+      />}
 
       {hasActiveFilters && <div className={styles.activeFilters} aria-label="Filtros activos">
         {genre !== "all" && <button type="button" aria-label={`Quitar género: ${genre}`} onClick={() => setGenre("all")}>Género: {genre} <span aria-hidden="true">×</span></button>}

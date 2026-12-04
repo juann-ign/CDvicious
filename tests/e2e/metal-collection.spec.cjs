@@ -1,6 +1,11 @@
 const {test,expect,collection,cards,openRail,go}=require('./support/b2-harness.cjs');
 const {makeAlbum,coverage}=require('../fixtures/collection-filters.cjs');
-const genre=p=>collection(p).getByRole('combobox',{name:'Filtrar por género',exact:true});
+const { trigger: genreTrigger, option: genreOption, selectCollectionGenre } = require("./support/collection-genre.cjs");
+async function expectGenre(page, name) {
+  await genreTrigger(page).click();
+  await expect(genreOption(page, name)).toBeVisible();
+  await page.keyboard.press("Escape");
+}
 const frame=p=>collection(p).locator('[data-page-size]');
 const query=p=>p.getByRole('combobox',{name:'Buscar discos o artistas',exact:true});
 const capacity=async p=>Number(await frame(p).getAttribute('data-page-size'));
@@ -64,7 +69,7 @@ test('metal: resting controls meet contrast and keyboard focus stays visible; al
 });
 test('metal: normal mock auto-enriches once, paginates and combines accent-insensitive filters',async({page},testInfo)=>{
  const requests=[];page.on('request',r=>{if(new URL(r.url()).pathname==='/api/collection')requests.push(r.url());});
- await open(page);await expect(genre(page).locator('option[value="electronic"]')).toHaveCount(1);
+ await open(page);await expectGenre(page, 'electronic');
  await expect(collection(page).getByRole('button',{name:'Cargar géneros'})).toHaveCount(0);
  await expect.poll(()=>capacity(page)).toBe(30);
  await expect(cards(page)).toHaveCount(21);
@@ -79,7 +84,7 @@ test('metal: normal mock auto-enriches once, paginates and combines accent-insen
  await collection(page).getByRole('button',{name:'Siguiente',exact:true}).click();await expect(cards(page)).toHaveCount(21-shorter);await fits(page);
  await go(page,'Split',1);await go(page,'Colección',3);await expect(cards(page)).toHaveCount(21-shorter);
  expect(requests.filter(u=>u.includes('includeGenres=0'))).toHaveLength(1);expect(requests.filter(u=>u.includes('includeGenres=1'))).toHaveLength(1);
- await genre(page).selectOption('electronic');await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');
+ await selectCollectionGenre(page, 'electronic');await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');
  await collection(page).getByRole('combobox',{name:'Filtrar por año de edición',exact:true}).selectOption('1994');await query(page).fill('vertice');
  await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','demo-vertice-album-0');await expect(cards(page)).toContainText('(artista)');
  await query(page).fill('VÉRTICE');await expect(cards(page)).toHaveCount(1);await query(page).fill('inexistente');await expect(collection(page)).toContainText('Sin resultados para estos filtros');
@@ -89,7 +94,7 @@ test('metal: large catalog preserves focused identity on resize and album page r
  const albums=Array.from({length:101},(_,i)=>makeAlbum(`metal-${i}`,'1994',['rock'],{name:`Disco ${i}`,images:[],artists:[{id:'artist-long',name:longArtist}]}));
  await page.route('**/api/collection?*',r=>{const enriched=r.request().url().includes('includeGenres=1');return r.fulfill({json:albums.map(a=>({...a,genres:enriched?a.genres:[],genreMetadata:enriched?coverage('complete',1,1):undefined})),headers:{'X-CDV-Genres-State':enriched?'complete':'not-requested'}});});
  await page.setViewportSize({width:820,height:820});
- await open(page);await expect(genre(page).locator('option[value="rock"]')).toHaveCount(1);
+ await open(page);await expectGenre(page, 'rock');
  expect((await fits(page)).columns).toBeGreaterThanOrEqual(3);
  const compactCapacity=await capacity(page);
  await collection(page).getByRole('button',{name:'Siguiente',exact:true}).click();
@@ -121,7 +126,7 @@ test('metal: full collection pages keep 24px edges, spaced acrylic and an unclip
  const artwork=Array.from({length:27},(_,index)=>index).filter(index=>index!==8);
  const albums=Array.from({length:121},(_,i)=>makeAlbum(`grid-${i}`,'1994',['rock'],{name:`Disco ${i}`,artists:[{id:'artist-grid',name:'Artista de catálogo extenso'}],images:[{url:`/images/discography/releases/album-${artwork[i%artwork.length]}.webp`,width:480,height:480}]}));
  await page.route('**/api/collection?*',route=>{const enriched=route.request().url().includes('includeGenres=1');return route.fulfill({json:albums.map(album=>({...album,genres:enriched?album.genres:[],genreMetadata:enriched?coverage('complete',1,1):undefined})),headers:{'X-CDV-Genres-State':enriched?'complete':'not-requested'}});});
- await open(page);await expect(genre(page).locator('option[value="rock"]')).toHaveCount(1);
+ await open(page);await expectGenre(page, 'rock');
  const evidence=[];
  for(const size of [{width:1280,height:800,columns:10,rows:3,capacity:30},{width:1440,height:900,columns:11,rows:3,capacity:33},{width:1920,height:1080,columns:15,rows:4,capacity:60},{width:1280,height:720,columns:10,rows:2,capacity:20}]){
    await page.setViewportSize({width:size.width,height:size.height});
@@ -159,10 +164,9 @@ test('metal: slow enrichment renders albums, preserves active filters and ignore
  const started=new Promise(r=>entered=r);const gate=new Promise(r=>release=r);
  await page.route('**/api/collection?*',async r=>{if(r.request().url().includes('includeGenres=0'))return r.fulfill({json:albums,headers:{'X-CDV-Genres-State':'not-requested'}});entered();await gate;return r.fulfill({json:[{...albums[0],release_date:'1970',genres:['rock'],genreMetadata:coverage('complete',1,1)},makeAlbum('old','1970',['ambient'])],headers:{'X-CDV-Genres-State':'complete'}});});
  await open(page);await started;await expect(cards(page)).toHaveCount(2);
- const genreOptions=()=>collection(page).getByRole("button",{name:"Buscar género en Spotify",exact:true});
- await genreOptions().click();await expect(collection(page)).toContainText('Consultando géneros');
+ await genreTrigger(page).click();await expect(collection(page)).toContainText('Consultando géneros');await page.keyboard.press("Escape");
  await query(page).fill('album a');await query(page).press('Escape');await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');release();
- await expect(genre(page).locator('option[value="rock"]')).toHaveCount(1);await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).toContainText('1994');await expect(query(page)).toHaveValue('album a');
- await genreOptions().click();await expect(collection(page)).toContainText('Géneros parciales');
- await expect(genre(page).locator('option[value="ambient"]')).toHaveCount(0);
+ await expectGenre(page, 'rock');await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).toContainText('1994');await expect(query(page)).toHaveValue('album a');
+ await genreTrigger(page).click();await expect(collection(page)).toContainText('Géneros parciales');
+ await expect(genreOption(page, 'electronic')).toHaveCount(0);
 });

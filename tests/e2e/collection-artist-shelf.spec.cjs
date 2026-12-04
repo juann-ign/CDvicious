@@ -2,6 +2,7 @@ const { test, expect, go } = require("./support/prototype-harness.cjs");
 const { collection, openRail } = require("./support/b2-harness.cjs");
 
 const filterGenre = (page) => collection(page).getByRole("combobox", { name: "Filtrar por género", exact: true });
+const { selectCollectionGenre, expectCollectionGenre } = require("./support/collection-genre.cjs");
 const filterDecade = (page) => collection(page).getByRole("combobox", { name: "Filtrar por década", exact: true });
 const filterYear = (page) => collection(page).getByRole("combobox", { name: "Filtrar por año de edición", exact: true });
 const query = (page) => page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true });
@@ -17,8 +18,7 @@ test("the nav search preserves Collection filters and opens the selected artist 
   const library = collection(page);
   const finder = query(page);
   await expect(grid(page).first()).toBeVisible();
-  await expect(filterGenre(page).locator('option[value="electronic"]')).toBeAttached();
-  await filterGenre(page).selectOption("electronic");
+  await selectCollectionGenre(page, "electronic");
   await filterDecade(page).selectOption("1990s");
   await finder.evaluate((node) => { window.__sharedCollectionSearch = node; });
 
@@ -56,14 +56,14 @@ test("the nav search preserves Collection filters and opens the selected artist 
   await expect(source).toBeFocused();
   await library.getByRole("button", { name: "Volver a Colección" }).click();
   await expect(library.getByRole("heading", { name: "Tu colección" })).toBeFocused();
-  await expect(filterGenre(page)).toHaveValue("electronic");
+  await expectCollectionGenre(page, "electronic");
   await expect(filterDecade(page)).toHaveValue("1990s");
   await expect(grid(page).first()).toBeVisible();
 
   await finder.fill("vertice");
   await finder.press("Enter");
   await expect(finder).toHaveValue("vertice");
-  await expect(filterGenre(page)).toHaveValue("electronic");
+  await expectCollectionGenre(page, "electronic");
   await expect(filterDecade(page)).toHaveValue("1990s");
   await expect(grid(page).first()).toBeVisible();
 });

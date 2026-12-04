@@ -1,3 +1,4 @@
+const { selectCollectionGenre, expectCollectionGenre } = require("./support/collection-genre.cjs");
 const { test, expect, collection, openRail, go } = require("./support/b2-harness.cjs");
 const { makeAlbum, coverage } = require("../fixtures/collection-filters.cjs");
 
@@ -5,7 +6,6 @@ const input = (page) => page.getByRole("combobox", { name: "Buscar discos o arti
 const results = (page) => page.getByRole("listbox", { name: "Resultados de búsqueda", exact: true });
 const popup = (page) => page.getByTestId("nav-catalog-search-results");
 const grid = (page) => collection(page).locator("[data-collection-album-id]");
-const genre = (page) => collection(page).getByRole("combobox", { name: "Filtrar por género", exact: true });
 const decade = (page) => collection(page).getByRole("combobox", { name: "Filtrar por década", exact: true });
 const year = (page) => collection(page).getByRole("combobox", { name: "Filtrar por año de edición", exact: true });
 
@@ -142,8 +142,7 @@ test("fixture collection: nav submission combines filters, preserves pagination 
   await input(page).fill("Archivo");
   await input(page).press("Enter");
   await settledCollection(page);
-  await expect(genre(page).locator('option[value="rock"]')).toBeAttached();
-  await genre(page).selectOption("rock");
+  await selectCollectionGenre(page, "rock");
   await decade(page).selectOption("1990s");
   await year(page).selectOption("1994");
   const frame = collection(page).locator("[data-page-size]");
@@ -164,7 +163,7 @@ test("fixture collection: nav submission combines filters, preserves pagination 
   await detail.getByRole("button", { name: "Volver", exact: true }).click();
   await expect(selected).toBeFocused();
   await expect(input(page)).toHaveValue("Archivo");
-  await expect(genre(page)).toHaveValue("rock");
+  await expectCollectionGenre(page, "rock");
   await expect(decade(page)).toHaveValue("1990s");
   await expect(year(page)).toHaveValue("1994");
   await expect(collection(page).locator("footer")).toContainText(/Página 2 de/);

@@ -1,3 +1,4 @@
+const { selectCollectionGenre } = require("./support/collection-genre.cjs");
 ﻿const { test, expect } = require("./support/b2-harness.cjs");
 
 test("local search combines saved titles and artist names with edition filters without catalog requests", async ({ page }) => {
@@ -15,6 +16,7 @@ test("local search combines saved titles and artist names with edition filters w
   await expect(albums).toHaveCount(1);
   await collection.getByRole("combobox", { name: /Filtrar por d.cada/ }).selectOption("1990s");
   await collection.getByRole("combobox", { name: /Filtrar por a.o/ }).selectOption("1994");
+  await selectCollectionGenre(page, "electronic");
   await albums.first().dblclick();
   const detail = page.getByTestId("album-detail-page");
   await expect(detail).toHaveAttribute("data-album-id", "demo-vertice-album-0");

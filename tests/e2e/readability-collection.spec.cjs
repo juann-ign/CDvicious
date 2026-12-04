@@ -1,14 +1,14 @@
+const { selectCollectionGenre, expectCollectionGenre, trigger, explorer } = require("./support/collection-genre.cjs");
 const fs = require("node:fs");
 const { test, expect, collection, cards, functionalFixture, openRail, go } = require("./support/b2-harness.cjs");
 const { makeAlbum, coverage } = require("../fixtures/collection-filters.cjs");
 
-const genre = (page) => collection(page).getByRole("combobox", { name: "Filtrar por género", exact: true });
 const decade = (page) => collection(page).getByRole("combobox", { name: "Filtrar por década", exact: true });
 const year = (page) => collection(page).getByRole("combobox", { name: "Filtrar por año de edición", exact: true });
 const query = (page) => page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true });
 const ids = (page) => cards(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-collection-album-id")));
 async function openCollection(page) { await openRail(page); await go(page, "Colección", 3); await expect(cards(page).first()).toBeVisible(); }
-async function loadGenres(page) { await expect(genre(page).locator('option[value="electronic"], option[value="rock"]').first()).toHaveCount(1); }
+async function loadGenres(page) { await trigger(page).click(); await expect(explorer(page).getByRole("button", { name: /^(electronic|rock)$/ }).first()).toBeVisible(); await page.keyboard.press("Escape"); }
 
 test.beforeEach(async ({ page }) => { await functionalFixture(page); });
 test.afterEach(async ({ page }, testInfo) => {
@@ -43,7 +43,7 @@ test("Colección normal: búsqueda sin tildes, cuatro filtros y chips removibles
   const material = await collection(page).locator('[class*="gridFrame"]').evaluate((node) => ({ image: getComputedStyle(node).backgroundImage, color: getComputedStyle(node).backgroundColor }));
   expect(material).toEqual({ image: "none", color: "rgba(0, 0, 0, 0)" });
   await loadGenres(page);
-  await genre(page).selectOption("electronic");
+  await selectCollectionGenre(page, "electronic");
   await decade(page).selectOption("1990s");
   expect(await year(page).locator("option").evaluateAll((nodes) => nodes.map((node) => node.value))).toEqual(["all", "1995", "1994"]);
   await year(page).selectOption("1994");
@@ -55,7 +55,7 @@ test("Colección normal: búsqueda sin tildes, cuatro filtros y chips removibles
   await expect(collection(page).getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
   await expect(collection(page).locator('[aria-label="Filtros activos"] button')).toHaveCount(5);
   await collection(page).getByRole("button", { name: "Quitar género: electronic", exact: true }).click();
-  await expect(genre(page)).toHaveValue("all");
+  await expectCollectionGenre(page, "all");
   await expect(year(page)).toHaveValue("1994");
   await expect(query(page)).toHaveValue("vertice");
   expect(await ids(page)).toEqual(["demo-vertice-album-0"]);
@@ -64,7 +64,7 @@ test("Colección normal: búsqueda sin tildes, cuatro filtros y chips removibles
   await decade(page).selectOption("2020s");
   await expect(year(page)).toHaveValue("all");
   expect(await year(page).locator("option").evaluateAll((nodes) => nodes.map((node) => node.value))).toEqual(["all", "2024", "2023", "2022", "2021", "2020"]);
-  await genre(page).selectOption("rock");
+  await selectCollectionGenre(page, "rock");
   await year(page).selectOption("2022");
   expect(await ids(page)).toEqual(["mock-album-03"]);
   await query(page).fill("sin coincidencia");
@@ -85,7 +85,7 @@ test("volver de una ficha conserva búsqueda, filtros, página y foco en el mism
   await openCollection(page);
   await loadGenres(page);
   await query(page).fill("orbita");
-  await genre(page).selectOption("rock");
+  await selectCollectionGenre(page, "rock");
   await decade(page).selectOption("1990s");
   await year(page).selectOption("1994");
   await collection(page).getByRole("button", { name: "Siguiente", exact: true }).click();
@@ -108,7 +108,7 @@ test("volver de una ficha conserva búsqueda, filtros, página y foco en el mism
   await back.click();
   await expect(detail).toHaveCount(0);
   await expect(query(page)).toHaveValue("orbita");
-  await expect(genre(page)).toHaveValue("rock");
+  await expectCollectionGenre(page, "rock");
   await expect(decade(page)).toHaveValue("1990s");
   await expect(year(page)).toHaveValue("1994");
   await expect(collection(page)).toContainText(`Página 2 de ${pages}`);
@@ -136,7 +136,7 @@ test("volver de una ficha conserva búsqueda, filtros, página y foco en el mism
   await page.keyboard.press("Escape");
   await expect(detail).toHaveCount(0);
   await expect(query(page)).toHaveValue("orbita");
-  await expect(genre(page)).toHaveValue("rock");
+  await expectCollectionGenre(page, "rock");
   await expect(decade(page)).toHaveValue("1990s");
   await expect(year(page)).toHaveValue("1994");
   await expect(restoredCard).toBeVisible();

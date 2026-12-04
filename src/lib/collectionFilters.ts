@@ -8,6 +8,7 @@ const genreAliases = new Map([
   ["electronica", "electronic"], ["musica electronica", "electronic"],
   ["hip-hop", "hip hop"], ["hiphop", "hip hop"],
   ["post punk", "post-punk"], ["shoegazing", "shoegaze"],
+  ["dream-pop", "dream pop"],
   ["synth pop", "synth-pop"], ["synthpop", "synth-pop"],
   ["indie-rock", "indie rock"], ["alternative-rock", "alternative rock"],
 ]);
@@ -15,7 +16,7 @@ const genreAliases = new Map([
 const genreParents = new Map<string, readonly string[]>([
   ["alternative rock", ["rock"]], ["indie rock", ["rock", "indie"]],
   ["post-punk", ["rock", "punk"]], ["shoegaze", ["rock", "indie"]],
-  ["glam rock", ["rock"]], ["progressive rock", ["rock"]],
+  ["art rock", ["rock"]], ["glam rock", ["rock"]], ["progressive rock", ["rock"]],
   ["ambient", ["electronic"]], ["synth-pop", ["electronic", "pop"]],
   ["dream pop", ["indie", "pop"]], ["jazz fusion", ["jazz"]],
 ]);
@@ -99,6 +100,25 @@ export function collectionGenreGroups(albums: readonly AlbumItem[]): GenreGroup[
   return Array.from(families, ([id, group]) => ({
     id, albums: [...group.albums.values()], subgenres: [...group.subgenres.values()].sort(sortGroups),
   })).sort(sortGroups);
+}
+
+export function representativeGenreAlbums(albums: readonly AlbumItem[]): AlbumItem[] {
+  const withArtwork = albums.filter(({ images }) => images[0]?.url)
+    .sort((a, b) => (b.images[0].width ?? 0) - (a.images[0].width ?? 0));
+  const seenArtists = new Set<string>();
+  const selected = new Set<AlbumItem>();
+  for (const album of withArtwork) {
+    const artist = album.artists[0]?.id;
+    if (artist && seenArtists.has(artist)) continue;
+    if (artist) seenArtists.add(artist);
+    selected.add(album);
+    if (selected.size === 5) return [...selected];
+  }
+  for (const album of [...withArtwork, ...albums]) {
+    selected.add(album);
+    if (selected.size === 5) break;
+  }
+  return [...selected];
 }
 
 // Spotify dates have year, month or day precision. Reject malformed calendar

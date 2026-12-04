@@ -35,6 +35,13 @@ Rate Your Music se mantiene como referencia visual. No se utiliza scraping.
 
 ## Bloque 4
 
-El PDF de referencia muestra pilas de portadas con acciones independientes para abrir un álbum y aplicar el filtro.
+`CollectionGenreExplorer` reemplaza el selector de la vista de álbumes guardados. La discografía de Artista conserva su selector contextual. El explorador usa un diálogo nativo con foco inicial, Escape, restitución de foco y scroll propio. Cada pila reutiliza el acrílico de `JewelCaseFront` y reserva una zona estable para cada caja. Solo la cara se eleva. El nombre y la acción de subgéneros tienen controles independientes. Se descartó cambiar el orden de los botones al hacer hover porque la zona que activa el disco se habría movido con su portada.
+
+El grupo muestra hasta cinco álbumes existentes, favoreciendo portadas disponibles y artistas distintos. Los filtros de año, década y búsqueda siguen aplicándose en Colección. El diálogo distingue carga inicial, vacío, cobertura parcial y error con recuperación acotada. La primera pasada detectó un aviso de vacío durante la carga del catálogo y se corrigió.
+
+- La regresión del bloque 2 pasó con 7 E2E dirigidas y build de producción. El E2E del catálogo 3D con filtros persistentes volvió a pasar con el explorador.
+- Con el mock normal se verificó el quinto disco, su ficha exacta, el foco al volver, la selección de un subgénero y Escape. Pasaron las pruebas dirigidas con fixtures para cobertura vacía, parcial y error recuperable. Pasaron tipado y 325 pruebas unitarias.
+- Evidencia en `.qa/collection-review/genres-verified/` y `.qa/collection-review/genre-regression/`. El mock de revisión queda en el puerto 3026. Para volver a levantarlo desde este worktree en PowerShell, usar `$env:NEXT_PUBLIC_SPOTIFY_MOCK='1'; $env:NEXT_PUBLIC_ENABLE_RAIL='1'; npm.cmd run dev -- --port 3026`.
+- El fallo anterior de `global-player-shell` a 1280 px se comprobó también contra la base. La clasificación con Spotify real necesita una sesión autorizada y un índice MusicBrainz validado antes de considerar verificada su cobertura.
 
 La primera regresión del frente detectó un desplazamiento vertical del equipo al reducir la altura del shell. Se desacopló la altura de la escena física de la reserva del VFD. La prueba de geometría de Deck y Split pasó al repetirla, y la suite unitaria pasó con 322 pruebas.

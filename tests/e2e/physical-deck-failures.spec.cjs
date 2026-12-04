@@ -1,3 +1,4 @@
+const { selectCollectionGenre } = require("./support/collection-genre.cjs");
 const { test, expect } = require("./support/qa-evidence.cjs");
 const { openRail, go, installMock } = require("./support/b2-harness.cjs");
 
@@ -88,7 +89,7 @@ async function contextState(page) {
   // through its DOM identity rather than the visible accessibility tree.
   return page.locator('[aria-label="La Colección"]').evaluate((node) => ({
     query: node.ownerDocument.querySelector('[aria-label="Buscar discos o artistas"]').value,
-    genre: node.querySelector('[aria-label="Filtrar por género"]')?.value,
+    genre: node.querySelector('[data-collection-genre]')?.dataset.collectionGenre,
     decade: node.querySelector('[aria-label="Filtrar por década"]')?.value,
     year: node.querySelector('[aria-label="Filtrar por año de edición"]')?.value,
     activeFilters: node.querySelector('[aria-label="Filtros activos"]')?.textContent,
@@ -112,11 +113,10 @@ async function prepare(page) {
   await expect(display(page)).toHaveAttribute("data-is-playing", "false");
   const prior = await page.evaluate(() => structuredClone(window.__b2Mock.getSnapshot().data));
   await go(page, "Colección", 3);
-  await expect(collection(page).getByRole("combobox", { name: "Filtrar por género", exact: true }).locator('option[value="electronic"]')).toHaveCount(1);
   const search = page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true });
   await search.fill("Nocturnal");
   await search.press("Escape");
-  await collection(page).getByRole("combobox", { name: "Filtrar por género", exact: true }).selectOption("electronic");
+  await selectCollectionGenre(page, "electronic");
   await collection(page).getByRole("combobox", { name: "Filtrar por década", exact: true }).selectOption("2020s");
   await collection(page).getByRole("combobox", { name: "Filtrar por año de edición", exact: true }).selectOption("2023");
   const card = collection(page).locator(`[data-collection-album-id="${ALBUM_ID}"]`);

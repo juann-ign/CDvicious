@@ -37,12 +37,18 @@
 .genreField { position: relative; }
 .fieldTitle { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .genreDisclosure { border: 0; padding: 0 2px; background: none; color: #2f4a25; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.field select, .search {
+.field select, .search, .genreExplorerButton {
   box-sizing: border-box; width: 100%; height: 40px; min-width: 0; padding: 0 9px;
   border: 1px solid #56705d; border-radius: 0; background: var(--metal-control); color: var(--metal-ink);
   box-shadow: inset 0 1px #edf1e686, 0 2px #5a695b;
   font: var(--text-control, 14px)/1.3 var(--font-ui);
 }
+.genreExplorerButton { display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; }
+.genreExplorerButton span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.genreExplorerButton:hover { border-color: #2b4734; color: #172a1b; }
+.genreExplorerButton:focus-visible { outline: 2px solid #32583a; outline-offset: 2px; }
+.genreExplorerStatus { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; margin-bottom: 10px; }
+.genreExplorerStatus p { margin: 3px 0; }
 .field select { cursor: pointer; }
 .field select:hover { border-color: #2b4734; }
 .search { background: var(--color-vfd-bg); color: var(--color-phosphor); box-shadow: inset 0 2px 5px #0009, 0 1px #e2e9e092; font-size: var(--text-reading, 17px); }
