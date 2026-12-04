@@ -56,6 +56,22 @@ test("the five stack positions remain individually actionable with reduced motio
   }
 });
 
+test("genre search finds subgenres, and returning restores the initiating control", async ({ page }) => {
+  await page.goto("/?chapter=collection");
+  await expect(collection(page).locator("[data-collection-album-id]").first()).toBeVisible();
+  await trigger(page).click();
+  const search = explorer(page).getByRole("searchbox", { name: "Buscar géneros y subgéneros" });
+  await search.fill("amBIÉNT");
+  await expect(option(page, "ambient")).toBeVisible();
+  await expect(option(page, "rock")).toHaveCount(0);
+  await search.fill("");
+  const electronic = option(page, "Subgéneros de electronic");
+  await electronic.click();
+  await expect(option(page, "ambient")).toBeVisible();
+  await option(page, "← Géneros").click();
+  await expect(electronic).toBeFocused();
+});
+
 test("suggests records by shared genre and keeps the original collection focus", async ({ page }) => {
   await page.goto("/?chapter=collection");
   await expect(collection(page).locator("[data-collection-album-id]").first()).toBeVisible();

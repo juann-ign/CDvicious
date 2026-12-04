@@ -163,19 +163,34 @@ export function collectionGenreGroups(albums: readonly AlbumItem[]): GenreGroup[
   })).sort(sortGroups);
 }
 
+export function musicalAlbumKey(album: AlbumItem) {
+  const { source, sourceId } = album.genreMetadata ?? {};
+  if (sourceId && (source === "musicbrainz-release-group" || source === "wikidata-album")) return `${source}:${sourceId}`;
+  const title = normalizeSearchText(album.name).replace(/\s*\((?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?\)$/, "");
+  return JSON.stringify([title, album.artists.map(({ id }) => id).sort(), collectionYear(album.release_date)]);
+}
+
 export function representativeGenreAlbums(albums: readonly AlbumItem[]): AlbumItem[] {
-  const withArtwork = albums.filter(({ images }) => images[0]?.url)
-    .sort((a, b) => (b.images[0].width ?? 0) - (a.images[0].width ?? 0));
+  const ranked = [...albums].sort((a, b) => Number(Boolean(b.images[0]?.url)) - Number(Boolean(a.images[0]?.url))
+    || Number(hasEditionGenres(b)) - Number(hasEditionGenres(a))
+    || (b.images[0]?.width ?? 0) - (a.images[0]?.width ?? 0));
+  const covered = new Set<string>();
+  const distinct = ranked.filter((album) => {
+    const key = musicalAlbumKey(album);
+    if (covered.has(key)) return false;
+    covered.add(key);
+    return true;
+  });
   const seenArtists = new Set<string>();
   const selected = new Set<AlbumItem>();
-  for (const album of withArtwork) {
+  for (const album of distinct) {
     const artist = album.artists[0]?.id;
     if (artist && seenArtists.has(artist)) continue;
     if (artist) seenArtists.add(artist);
     selected.add(album);
     if (selected.size === 5) return [...selected];
   }
-  for (const album of [...withArtwork, ...albums]) {
+  for (const album of distinct) {
     selected.add(album);
     if (selected.size === 5) break;
   }
