@@ -123,7 +123,7 @@ test("front layout: Deck and Split retain their composition, readable contents a
         await expect(page.getByTestId("lyrics-paper")).toBeInViewport({ ratio: 1 });
       }
       await hiddenFooter(page);
-      expect(current.footer.height).toBe(128);
+      expect(current.footer.height).toBe(76);
       expect(current.region.bottom).toBe(current.footer.top);
       expect(current.floorShadowClip).toEqual({ x: "visible", y: "visible" });
       await expect(page.getByRole("button", { name: /CLIC MECÁNICO/i, includeHidden: true })).toHaveCount(0);

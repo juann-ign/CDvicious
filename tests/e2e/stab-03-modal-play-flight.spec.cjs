@@ -92,7 +92,7 @@ async function chooseFromCollection(page, album) {
     exact: true,
   });
   await expect(card).toBeVisible();
-  await card.click();
+  await card.dblclick();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page)).toHaveAttribute("aria-label", modalLabel(album));
   return card;

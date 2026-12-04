@@ -4,14 +4,18 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { useRailActions } from "@/components/scroll/RailContext";
 import { useDiscPlaybackLaunch } from "@/hooks/useDiscPlaybackLaunch";
 import { getPlaybackState } from "@/lib/playbackSnapshotCoordinator";
+import { useCollectionCache } from "@/lib/collectionClient";
+import { hasEditionGenres } from "@/lib/collectionFilters";
+import { relatedAlbums } from "@/lib/relatedAlbums";
 import type { AlbumItem } from "@/types/crate";
 import { AlbumDetailPage } from "./AlbumDetailPage";
 import { RailFlyingDisc } from "./RailFlyingDisc";
 import styles from "./AlbumDetailNavigation.module.css";
 
-type Selection = { album: AlbumItem; origin: HTMLElement; sourceChapter: number; playOnOpen?: boolean; error?: string };
+type Selection = { album: AlbumItem; origin: HTMLElement; originAlbumId: string; sourceChapter: number; playOnOpen?: boolean; error?: string };
 type Actions = {
   openAlbum: (album: AlbumItem, origin: HTMLElement, playOnOpen?: boolean) => void;
+  browseAlbum: (album: AlbumItem) => void;
   closeAlbum: (restoreFocus?: boolean) => boolean;
   recoverAlbum: (selection: Selection, error: string) => void;
 };
@@ -34,7 +38,12 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
   }, []);
   const openAlbum = useCallback((album: AlbumItem, origin: HTMLElement, playOnOpen = false) => {
     if (current.current || getPlaybackState().busy) return;
-    select({ album, origin, playOnOpen, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
+    select({ album, origin, originAlbumId: album.id, playOnOpen, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
+  }, [select]);
+  const browseAlbum = useCallback((album: AlbumItem) => {
+    const entry = current.current;
+    if (!entry || getPlaybackState().busy) return;
+    select({ ...entry, album, playOnOpen: false, error: undefined });
   }, [select]);
   const closeAlbum = useCallback((restoreFocus = true) => {
     const entry = current.current;
@@ -45,7 +54,7 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
       const origin = entry.origin.isConnected ? entry.origin : [...document.querySelectorAll<HTMLElement>(
         "[data-collection-album-id], [data-batea-album-id], button[data-album-id]",
       )].find((node) => !node.closest("[inert]") &&
-        (node.dataset.collectionAlbumId ?? node.dataset.bateaAlbumId ?? node.dataset.albumId) === entry.album.id);
+        (node.dataset.collectionAlbumId ?? node.dataset.bateaAlbumId ?? node.dataset.albumId) === entry.originAlbumId);
       if (origin && !origin.closest("[inert]")) origin.focus({ preventScroll: true });
     });
     return true;
@@ -53,7 +62,7 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
   const recoverAlbum = useCallback((entry: Selection, error: string) => {
     select({ ...entry, playOnOpen: false, error });
   }, [select]);
-  const actions = useMemo(() => ({ openAlbum, closeAlbum, recoverAlbum }), [openAlbum, closeAlbum, recoverAlbum]);
+  const actions = useMemo(() => ({ openAlbum, browseAlbum, closeAlbum, recoverAlbum }), [openAlbum, browseAlbum, closeAlbum, recoverAlbum]);
   return <AlbumDetailActions.Provider value={actions}>
     <AlbumDetailSelection.Provider value={selection}>{children}</AlbumDetailSelection.Provider>
   </AlbumDetailActions.Provider>;
@@ -61,11 +70,20 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
 
 export function AlbumDetailHost() {
   const selection = useContext(AlbumDetailSelection);
-  const { closeAlbum, recoverAlbum } = useAlbumDetailActions();
+  const { browseAlbum, closeAlbum, recoverAlbum } = useAlbumDetailActions();
+  const { albums } = useCollectionCache();
   const { start, stop } = useRailActions();
   const { flight, launch, onArrive, onDone } = useDiscPlaybackLaunch<AlbumItem>();
   const host = useRef<HTMLDivElement>(null);
   const sourceChapter = selection?.sourceChapter;
+  const selectedAlbum = selection?.album;
+  const album = useMemo(() => {
+    if (!selectedAlbum) return undefined;
+    const cached = albums?.find(({ id }) => id === selectedAlbum.id);
+    if (!cached?.genres?.length || (hasEditionGenres(selectedAlbum) && !hasEditionGenres(cached))) return selectedAlbum;
+    return { ...selectedAlbum, genres: cached.genres, genreMetadata: cached.genreMetadata };
+  }, [selectedAlbum, albums]);
+  const suggestions = useMemo(() => album && albums ? relatedAlbums(album, albums) : [], [album, albums]);
 
   useLayoutEffect(() => {
     if (sourceChapter === undefined) return;
@@ -87,8 +105,9 @@ export function AlbumDetailHost() {
   }, [sourceChapter, start, stop]);
 
   return <>
-    {selection && <div ref={host} className={styles.host} data-album-detail-host data-lenis-prevent>
-      <AlbumDetailPage key={selection.album.id} album={selection.album} initialPlayError={selection.error} playOnOpen={selection.playOnOpen}
+    {selection && album && <div ref={host} className={styles.host} data-album-detail-host data-lenis-prevent>
+      <AlbumDetailPage key={album.id} album={album} initialPlayError={selection.error} playOnOpen={selection.playOnOpen}
+        suggestions={suggestions} onBrowseAlbum={browseAlbum}
         onClose={() => closeAlbum()} onLoad={() => closeAlbum(false)}
         onPlay={(origin, execution) => launch(selection.album, origin, execution, {
           sourceChapter: selection.sourceChapter,

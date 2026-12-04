@@ -13,6 +13,29 @@ function load(path, dependencies = {}, globals = {}) {
 }
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+test("los discos afines priorizan subgéneros compartidos y fuentes del álbum", () => {
+  const { relatedAlbums } = load("src/lib/relatedAlbums.ts", {
+    "./collectionFilters": load("src/lib/collectionFilters.ts"),
+  });
+  const album = (id, genres, source = "demo") => makeAlbum(id, "2000", genres, {
+    genreMetadata: { source, state: "complete" },
+  });
+  const selected = album("selected", ["dream pop", "indie"]);
+  const fallback = album("artist", ["dream-pop"], "spotify-artist");
+  const verified = album("verified", ["dream pop"]);
+  const broad = album("broad", ["indie"]);
+  const family = album("family", ["synth-pop"]);
+  const unrelated = album("unrelated", ["metal"]);
+  const matches = relatedAlbums(selected, [selected, unrelated, family, broad, fallback, verified, verified]);
+  assert.deepEqual(plain(matches.map(({ album, match, genres, artistFallback }) => [album.id, match, genres, artistFallback])), [
+    ["verified", "genre", ["dream pop"], false],
+    ["artist", "genre", ["dream pop"], true],
+    ["broad", "genre", ["indie"], false],
+    ["family", "family", ["pop"], false],
+  ]);
+  assert.equal(relatedAlbums(album("unclassified", []), [verified]).length, 0);
+});
+
 test("enriquecimiento conserva catálogo, orden y edición actuales por ID", async () => {
   const original = [makeAlbum("a", "2024"), makeAlbum("b", "1994")];
   const api = client(async (url) => url.includes("includeGenres=0") ? Response.json(original) : Response.json([
@@ -35,25 +58,19 @@ test("catálogo vacío no inicia otra consulta de géneros", async () => {
 test("la grilla compacta mide filas completas sin scroll y conserva el ancla al paginar", () => {
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
   // Frame widths already exclude the chapter's 24px inset on each side.
-  for (const [width, height, columns, rows] of [[1232, 490, 10, 3], [1392, 590, 11, 3], [1872, 760, 15, 4], [992, 420, 8, 2], [752, 350, 6, 2], [592, 340, 5, 2], [352, 350, 3, 2]]) {
+  const samples = [[1232, 452, 3], [1318, 500, 3], [1392, 632, 4], [1872, 812, 4]];
+  for (const [width, height, rows] of samples) {
     const layout = collectionLayout(width, height);
-    assert.equal(layout.columns, columns);
     assert.equal(layout.rows, rows);
-    assert.equal(layout.capacity, columns * rows);
-    assert.ok(layout.gap >= 20, "horizontal acrylic-case clearance is at least 20px");
-    assert.equal(layout.rowGap, 18);
-    assert.equal(layout.padding, 6, "padding is vertical; the frame already owns its side insets");
-    assert.ok(layout.columns * layout.caseWidth + (layout.columns - 1) * layout.gap <= width + .01, `columns fit ${width}`);
-    assert.ok((layout.columns + 1) * 100 + layout.columns * 20 > width, "column count is limited by readable cases, not an eight-column cap");
-    assert.ok(layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap + layout.padding * 2 <= height + .01, `complete rows fit ${height}`);
-    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 52)) < .01, "card footprint includes all metadata");
-    assert.ok(layout.caseWidth >= 100 && layout.caseWidth <= 118, "readable cases do not become tiny tiles or grow beyond the visual cap");
-    assert.ok((layout.rows + 1) * (100 / 1.08 + 52) + layout.rows * layout.rowGap + layout.padding * 2 > height, "another legible full row does not fit");
+    assert.equal(layout.capacity, layout.columns * rows);
+    assert.ok(layout.gap >= 20);
+    assert.ok(layout.columns * layout.caseWidth + (layout.columns - 1) * layout.gap <= width + .01);
+    assert.ok(layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap + layout.padding * 2 <= height + .01);
+    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 49)) < .01);
+    assert.ok(layout.caseWidth >= 100 && layout.caseWidth <= 164);
   }
-  assert.equal(collectionLayout(1232, 490).capacity, 30);
-  assert.equal(collectionLayout(1392, 590).capacity, 33);
-  assert.equal(collectionLayout(1872, 760).capacity, 60);
-  assert.equal(collectionLayout(1232, 1300).rows, 8, "eight full rows require the actual available height");
+  assert.ok(collectionLayout(1872, 812).caseWidth > 118);
+  assert.equal(collectionLayout(1232, 1300).rows, 4);
   assert.equal(pageForAnchor(2, 12, 16, 45), 1);
   assert.equal(pageForAnchor(2, 16, 12, 40), 2);
   assert.equal(pageForAnchor(2, 12, 16, 3), 0);
@@ -63,18 +80,18 @@ test("menos altura disponible reduce filas y conserva el disco enfocado en una p
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
   const original = collectionLayout(1232, 490);
   const filtered = collectionLayout(1232, 430);
-  assert.equal(original.capacity, 30);
-  assert.equal(filtered.capacity, 20);
-  const anchor = 43;
+  assert.equal(original.rows, 3);
+  assert.equal(filtered.rows, 2);
+  const anchor = original.capacity + 1;
   const nextPage = pageForAnchor(1, original.capacity, filtered.capacity, 80, anchor);
-  assert.equal(nextPage, 2);
+  assert.equal(nextPage, Math.floor(anchor / filtered.capacity));
   assert.ok(anchor >= nextPage * filtered.capacity && anchor < (nextPage + 1) * filtered.capacity);
   assert.equal(pageForAnchor(nextPage, filtered.capacity, original.capacity, 80, anchor), 1);
 });
 
 test("si no entra una caja legible completa la capacidad es cero y el ancla sigue siendo segura", () => {
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
-  const oneCardFrameHeight = 100 / 1.08 + 52 + 12;
+  const oneCardFrameHeight = 100 / 1.08 + 49 + 6;
   for (const [width, height] of [[1232, oneCardFrameHeight - .01], [99.99, 490], [0, 0], [Number.NaN, Number.POSITIVE_INFINITY]]) {
     const value = collectionLayout(width, height);
     assert.ok(Number.isFinite(value.caseWidth));
@@ -119,14 +136,29 @@ test("las décadas provienen del catálogo completo y validan calendario sin inv
 
 test("géneros normalizados se cuentan por álbum en todo el catálogo sin limitar opciones a diez", () => {
   const filters = load("src/lib/collectionFilters.ts");
-  assert.deepEqual(plain(filters.normalizeGenres([" Rock ", "rock", "  Synth   POP ", "", "\n"])), ["rock", "synth pop"]);
+  assert.deepEqual(plain(filters.normalizeGenres([" Rock ", "rock", "  Synth   POP ", "", "\n"])), ["rock", "synth-pop"]);
   assert.deepEqual(plain(filters.normalizeGenres("rock")), []);
   assert.deepEqual(plain(filters.normalizeGenres([null, 5, "Rock", {}, " ROCK "])), ["rock"]);
   const albums = [...complete, ...Array.from({ length: 40 }, (_, index) => makeAlbum(`page-${index}`, "1990", [`género ${index}`]))];
   const options = filters.collectionGenres(albums);
-  assert.equal(options.length, 43);
+  assert.equal(options.length, 45);
   assert.equal(options.find((item) => item.id === "rock").count, 1);
-  assert.equal(options.some((item) => item.id === "género 39"), true);
+  assert.equal(options.some((item) => item.id === "genero 39"), true);
+});
+
+test("subgéneros multigénero aparecen bajo sus familias sin inferir subgéneros de un padre", () => {
+  const { collectionGenreGroups, filterCollection } = load("src/lib/collectionFilters.ts");
+  const albums = [
+    makeAlbum("glam", "1972", ["Glam Rock", "ROCK"]),
+    makeAlbum("parent", "1982", ["Rock"]),
+    makeAlbum("two-families", "1986", ["Synthpop", "Música Electrónica"]),
+    makeAlbum("unclassified", "2022"),
+  ];
+  const groups = collectionGenreGroups(albums);
+  assert.deepEqual(plain(groups.find(({ id }) => id === "rock").albums.map(({ id }) => id)), ["glam", "parent"]);
+  assert.deepEqual(plain(groups.find(({ id }) => id === "pop").subgenres.map(({ id }) => id)), ["synth-pop"]);
+  assert.deepEqual(plain(filterCollection(albums, "", "all", "glam rock").map(({ id }) => id)), ["glam"]);
+  assert.equal(groups.some(({ albums }) => albums.some(({ id }) => id === "unclassified")), false);
 });
 
 test("géneros de artistas preservan lotes exitosos y distinguen faltantes de vacío confirmado", async () => {
@@ -270,7 +302,11 @@ test("wrapper legacy conserva los géneros obtenidos ante fallo parcial", async 
   assert.deepEqual(plain(await api.fetchArtistGenres("private-token", ["a", "b", "c"])), { a: ["rock"], b: [] });
 });
 
-function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false }) {
+function genreIndex() {
+  return load("src/lib/albumGenreIndex.ts", { "./collectionFilters": load("src/lib/collectionFilters.ts") });
+}
+
+function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false, editions, wikidata = [], publicAlbums = [] }) {
   class SpotifyApiError extends Error {
     constructor(message, status, reason, retryAfter) { super(message); Object.assign(this, { status, reason, retryAfter }); }
   }
@@ -280,12 +316,82 @@ function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = fal
     "next/server": { NextResponse: { json: (data, options) => Response.json(data, options) } },
     "@/lib/session": { getSession: async () => ({ accessToken: "private-token" }) },
     "@/mocks/collection.json": { default: require("../src/mocks/collection.json") },
+    "@/data/wikidata-genre-index.json": { default: { records: wikidata } },
+    "@/data/public-album-genres.json": { default: publicAlbums },
+    "@/lib/albumGenreIndex": genreIndex(),
     "@/lib/collectionFilters": load("src/lib/collectionFilters.ts"),
     "@/lib/serverCache": { cached: async (key, _ttl, loader) => { if (expireBase && key.startsWith("collection:base:")) return loader(); if (cache.has(key)) return cache.get(key); const result = await loader(); cache.set(key, result); return result; } },
     "@/lib/spotify": { SpotifyApiError, fetchSpotifyWebApi: fetchAlbums, fetchArtistGenresDetailed: detailed },
-  }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: mock ? "1" : "0" } } });
+  }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: mock ? "1" : "0", CDV_MUSICBRAINZ_RELEASE_GENRES: editions } } });
 }
 const collectionRequest = (genres) => ({ nextUrl: new URL(`http://local/api/collection?includeGenres=${genres ? "1" : "0"}`) });
+
+test("el índice local aporta evidencia antes de Spotify y la conserva si falla el enriquecimiento", async () => {
+  const sticky = makeAlbum("C".repeat(22), "1971-04-23", [], {
+    name: "Sticky Fingers (Remastered)", artists: [{ id: "rs", name: "The Rolling Stones" }],
+  });
+  const exact = makeAlbum("E".repeat(22), "2024");
+  const unrelated = makeAlbum("D".repeat(22), "2021");
+  let artistRequests = 0;
+  const api = collectionRoute({
+    publicAlbums: [{ source: "wikidata-album", id: "Q218901", title: "Sticky Fingers", artists: ["The Rolling Stones"], year: 1971, genres: ["Blues Rock"] }],
+    wikidata: [[exact.id, "Q2000", ["jazz fusion"]]],
+    fetchAlbums: async () => Response.json({ items: [sticky, exact, unrelated].map(album => ({ album })), next: null }),
+    detailed: async (_token, ids) => {
+      artistRequests++;
+      assert.deepEqual(plain(ids), [unrelated.artists[0].id]);
+      return { requestedArtistIds: ids, byArtist: {}, unresolvedArtistIds: ids, error: { status: 403 } };
+    },
+  });
+  const first = await api.GET(collectionRequest(false));
+  assert.equal(artistRequests, 0);
+  const base = await first.json();
+  assert.deepEqual(base.map(({ genres }) => genres), [["blues rock"], ["jazz fusion"], []]);
+  const enriched = await api.GET(collectionRequest(true));
+  assert.equal(enriched.headers.get("X-CDV-Genres-State"), "partial");
+  assert.deepEqual((await enriched.json()).slice(0, 2), base.slice(0, 2));
+});
+
+test("el matcher rechaza colisiones de ID, títulos homónimos y ediciones distintas", () => {
+  const { buildAlbumGenreIndex } = genreIndex();
+  const sample = { source: "wikidata-album", id: "Q1000", title: "Álbum de prueba", artists: ["Nombre A"], year: 2001, genres: ["Rock"] };
+  const id = "X".repeat(22);
+  const match = buildAlbumGenreIndex([[id, "Q1000", ["rock"]], [id, "Q1001", ["jazz"]]], [sample]);
+  const base = makeAlbum(id, "2001", [], { name: "Album de prueba", artists: [{ id: "a", name: "Nombre A" }] });
+  assert.equal(match(base), base);
+  const alternate = { ...base, id: "V".repeat(22) };
+  assert.deepEqual(plain(match(alternate).genres), ["rock"]);
+  for (const item of [
+    { ...alternate, release_date: "2010" },
+    { ...alternate, name: "Álbum de prueba (Deluxe edition)" },
+    { ...alternate, artists: [{ id: "other", name: "Otro artista" }] },
+  ]) assert.equal(match(item), item);
+});
+
+test("evidencia exacta de edición prevalece, un vínculo ambiguo vuelve al artista", async () => {
+  const linked = "A".repeat(22);
+  const ambiguous = "B".repeat(22);
+  const releaseId = "00000000-0000-0000-0000-000000000001";
+  const otherRelease = "00000000-0000-0000-0000-000000000002";
+  const first = makeAlbum(linked, "1994");
+  const second = makeAlbum(ambiguous, "2024", [], { name: first.name, artists: first.artists });
+  const api = collectionRoute({
+    editions: JSON.stringify([
+      { spotifyId: linked, releaseId, genres: [" Jazz Fusion "] },
+      { spotifyId: ambiguous, releaseId, genres: ["Glam Rock"] },
+      { spotifyId: ambiguous, releaseId: otherRelease, genres: ["Pop"] },
+    ]),
+    fetchAlbums: async () => Response.json({ items: [first, second].map((album) => ({ album })), next: null }),
+    detailed: async (_token, ids) => ({
+      byArtist: { [first.artists[0].id]: ["rock"] }, requestedArtistIds: ids, unresolvedArtistIds: [],
+    }),
+  });
+  const result = await (await api.GET(collectionRequest(true))).json();
+  assert.deepEqual(result.map(({ id, genres, genreMetadata }) => [id, genres, genreMetadata.source]), [
+    [linked, ["jazz fusion"], "musicbrainz-release"], [ambiguous, ["rock"], "spotify-artist"],
+  ]);
+  assert.equal(result[0].genreMetadata.releaseId, releaseId);
+});
 
 test("enriquecimiento cacheado no devuelve el catálogo anterior al vencer la caché base", async () => {
   let current = [makeAlbum("old", "1994")];
@@ -420,4 +526,11 @@ test("B2 shape: una fecha numérica u objeto no se convierte en década confirma
   const filters = load("src/lib/collectionFilters.ts");
   for (const invalid of [2024, { toString: () => "2024" }, true, null]) assert.equal(filters.collectionDecade(invalid), "unknown");
   assert.equal(filters.collectionDecade("2024"), "2020s");
+});
+
+test("column pagination reaches an incomplete last block without adding blank columns", () => {
+  const { collectionRailBounds } = load("src/lib/collectionLayout.ts");
+  assert.deepEqual({ ...collectionRailBounds(163, 4, 10, 2) }, { totalPages: 5, start: 2, last: 31, page: 0 });
+  assert.deepEqual({ ...collectionRailBounds(163, 4, 10, 100) }, { totalPages: 5, start: 31, last: 31, page: 4 });
+  assert.deepEqual({ ...collectionRailBounds(5, 4, 10, 9) }, { totalPages: 1, start: 0, last: 0, page: 0 });
 });

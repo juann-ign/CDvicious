@@ -16,7 +16,7 @@ async function expectSnapshot(page, title, artist, playing) {
 
 async function chooseAndPlay(page) {
   await go(page, "Colección", 3);
-  await collection(page).locator(`[data-collection-album-id="${target.id}"]`).click();
+  await collection(page).locator(`[data-collection-album-id="${target.id}"]`).dblclick();
   await expect(detail(page)).toHaveAccessibleName(`${target.name} — ${target.artists[0].name}`);
   await detail(page).getByRole("button", { name: "Abrir caja", exact: true }).click();
   await expect(detail(page).getByRole("button", { name: "Cerrar caja", exact: true })).toHaveAttribute("aria-expanded", "true");

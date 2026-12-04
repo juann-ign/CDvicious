@@ -155,7 +155,7 @@ for (const [width, height] of sizes) {
       await expect(page.locator("[data-rail-wrapper]")).toHaveAttribute("inert", "");
       const bounds = await detail.boundingBox();
       expect(bounds.y).toBeGreaterThanOrEqual(72);
-      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height - 128);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height - (width <= 700 ? 128 : 76));
       await assertShell(page, width, height);
       expect(await geometry(page)).toEqual(initial);
       await expect(detail).toBeVisible();

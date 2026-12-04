@@ -8,7 +8,9 @@ export interface AlbumItem {
   label?: string;
   genres?: string[];
   genreMetadata?: {
-    source: "spotify-artist" | "demo";
+    source: "spotify-artist" | "musicbrainz-release" | "musicbrainz-release-group" | "wikidata-album" | "demo";
+    sourceId?: string;
+    releaseId?: string;
     state: "complete" | "partial" | "unavailable";
     resolvedArtists: number;
     totalArtists: number;

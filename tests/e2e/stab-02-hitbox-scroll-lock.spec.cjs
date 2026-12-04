@@ -304,7 +304,8 @@ test("búsqueda y filtros de Colección siguen accesibles con ventana baja y esc
   await expect.poll(() => collection.evaluate((node) => Math.abs(node.getBoundingClientRect().left))).toBeLessThan(2);
   await expect(page.locator("html")).toHaveAttribute("data-chapter", "3");
   await expect(search).toBeVisible();
-  for (const name of ["Filtrar por género", "Filtrar por década", "Filtrar por año de edición"]) {
+  await expect(collection.getByRole("button", { name: "Explorar géneros" })).toBeInViewport({ ratio: 1 });
+  for (const name of ["Filtrar por década", "Filtrar por año de edición"]) {
     await expect(collection.getByRole("combobox", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   const gridFrame = collection.locator("[data-page-size]");
@@ -319,7 +320,7 @@ test("búsqueda y filtros de Colección siguen accesibles con ventana baja y esc
   await expect(collection).toContainText(`Página 2 de ${pages}`);
   await expect(collection.getByRole("button", { name: "Anterior", exact: true })).toBeEnabled();
 
-  const visibleCards = gridFrame.locator("[data-collection-album-id]");
+  const visibleCards = gridFrame.locator('[data-collection-album-id]:not([tabindex="-1"])');
   await expect(visibleCards.first()).toHaveAttribute("data-collection-album-id", albums[pageSize].id);
   await expect.poll(() => gridFrame.evaluate((node) => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
   await expect(visibleCards.last()).toBeInViewport({ ratio: 1 });

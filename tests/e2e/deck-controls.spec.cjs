@@ -230,7 +230,7 @@ test("physical controls: normal Collection handoff emits one order and preserves
   for (let index = 0; index < 4; index++) await page.keyboard.press("PageUp");
   await expect(footerVolume(page)).toHaveValue("0.4");
   await go(page, "Colección", 3);
-  await collection(page).locator("[data-page-size]").getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).click();
+  await collection(page).locator("[data-page-size]").getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).dblclick();
   const modal = page.getByTestId("album-detail-page");
   await modal.getByRole("button", { name: "Abrir caja", exact: true }).click();
   await expect(modal.getByTestId("jewel-case-presentation")).toHaveAttribute("data-presentation", "open");
@@ -267,7 +267,7 @@ test("physical controls: first load from an explicit empty-playback fixture meas
   await page.evaluate(() => window.__b2Mock.restoreMockSnapshot({ data: null, error: false }));
   await expect(title(page)).toHaveText("INSERT DISC");
   await go(page, "Colección", 3);
-  await collection(page).locator("[data-page-size]").getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).click();
+  await collection(page).locator("[data-page-size]").getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).dblclick();
   const modal = page.getByTestId("album-detail-page");
   await modal.getByRole("button", { name: "Abrir caja", exact: true }).click();
   await expect(modal.getByTestId("jewel-case-presentation")).toHaveAttribute("data-presentation", "open");

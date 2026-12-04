@@ -61,7 +61,7 @@ async function observe(page) {
 
 async function fromCollection(page, album = "Nocturnal FM") {
   await go(page, "Colección", 3);
-  await collection(page).getByRole("button", { name: new RegExp(` — ${album}$`) }).first().click();
+  await collection(page).getByRole("button", { name: new RegExp(` — ${album}$`) }).first().dblclick();
   await expect(detail(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   return detail(page).getByRole("button", { name: `Reproducir ${album}`, exact: true });

@@ -1,3 +1,4 @@
+const { selectCollectionGenre } = require("./support/collection-genre.cjs");
 const fs = require("node:fs");
 const { test, expect, collection, findArtistEdition, cards, booklet, lyricFaces, functionalFixture, openRail, go, visibleLyrics } = require("./support/b2-harness.cjs");
 
@@ -98,7 +99,7 @@ async function expectConfirmedAlbum(page, album) {
 
 async function playCollectionAlbum(page, album, firstTrack) {
   await go(page, "Colección", 3);
-  await collection(page).getByRole("button", { name: `${album.artist} — ${album.name}`, exact: true }).click();
+  await collection(page).getByRole("button", { name: `${album.artist} — ${album.name}`, exact: true }).dblclick();
   const dialog = page.getByTestId("album-detail-page");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(firstTrack.name);
@@ -169,12 +170,10 @@ test("mock normal: búsqueda, género compartido y década combinan el catálogo
   await openRail(page);
   await go(page, "Colección", 3);
   const finder = page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true });
-  const genres = collection(page).locator('[aria-label="Filtrar por género"]');
   const decades = collection(page).locator('[aria-label="Filtrar por década"]');
   await expect(cards(page).first()).toBeVisible();
   const initialIds = await cards(page).evaluateAll((nodes) => nodes.map((node) => node.dataset.collectionAlbumId));
-  await expect(genres.locator('option[value="electronic"]')).toBeAttached();
-  await genres.selectOption("electronic");
+  await selectCollectionGenre(page, "electronic");
   await decades.selectOption("1990s");
   await expect(cards(page)).toHaveCount(2); // Vértice and Satélite share this genre.
   await expect(cards(page).filter({ hasText: "Satélite Sur" })).toHaveCount(1);
@@ -182,7 +181,7 @@ test("mock normal: búsqueda, género compartido y década combinan el catálogo
   await finder.press("Enter");
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toHaveAccessibleName(`${CAMPO.artist} — ${CAMPO.name}`);
-  await genres.selectOption("all");
+  await selectCollectionGenre(page, "all");
   await expect(cards(page)).toHaveCount(1);
   await decades.selectOption("2020s");
   await expect(cards(page)).toHaveCount(0);
