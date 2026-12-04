@@ -359,13 +359,46 @@ test("el matcher rechaza colisiones de ID, títulos homónimos y ediciones disti
   const match = buildAlbumGenreIndex([[id, "Q1000", ["rock"]], [id, "Q1001", ["jazz"]]], [sample]);
   const base = makeAlbum(id, "2001", [], { name: "Album de prueba", artists: [{ id: "a", name: "Nombre A" }] });
   assert.equal(match(base), base);
+  assert.equal(match.isAmbiguous(base), true);
   const alternate = { ...base, id: "V".repeat(22) };
   assert.deepEqual(plain(match(alternate).genres), ["rock"]);
+  assert.equal(match(alternate).genreMetadata.match, "title-credits-year");
   for (const item of [
     { ...alternate, release_date: "2010" },
     { ...alternate, name: "Álbum de prueba (Deluxe edition)" },
     { ...alternate, artists: [{ id: "other", name: "Otro artista" }] },
   ]) assert.equal(match(item), item);
+});
+
+test("cobertura agregada distingue método, ambigüedad, artista y etiquetas sin jerarquía", () => {
+  const { collectionGenreCoverage, collectionGenreGroups, filterCollection, UNCLASSIFIED_GENRE } = load("src/lib/collectionFilters.ts");
+  const sourced = makeAlbum("h", "2014", ["Jazz-Rap", "BOOM BAP"], { genreMetadata: { source: "wikidata-album", match: "spotify-id" } });
+  const records = [
+    sourced,
+    makeAlbum("a", "1990", ["modal jazz", "indefinido local"], { genreMetadata: { source: "spotify-artist" } }),
+    makeAlbum("b", "1980", ["trip-hop", "neo soul"], { genreMetadata: { source: "wikidata-album", match: "title-credits-year" } }),
+    makeAlbum("c", "2000"),
+  ];
+  const report = collectionGenreCoverage(records, ({ id }) => id === "c");
+  assert.deepEqual(plain(report.matches), { spotifyId: 1, releaseGroup: 0, titleCreditsYear: 1, artist: 1, demo: 0, unclassified: 1 });
+  assert.equal(report.rejectedAmbiguities, 1);
+  assert.equal(report.unknown[0].genre, "indefinido local");
+  assert.equal(JSON.stringify(report).includes(sourced.name), false);
+  assert.equal(collectionGenreGroups(records).find(({ id }) => id === "jazz").albums.length, 2);
+  assert.deepEqual(plain(filterCollection(records, "", "all", UNCLASSIFIED_GENRE).map(({ id }) => id)), ["c"]);
+  assert.equal(filterCollection(records, "", "all", "bebop").length, 0);
+});
+
+test("el diagnóstico de colección sólo responde en loopback y devuelve agregados", async () => {
+  const api = collectionRoute({ mock: true });
+  const request = (host) => ({ nextUrl: new URL(`http://${host}/api/collection?genreDiagnostics=1`), headers: new Headers({ host }) });
+  assert.equal((await api.GET(request("example.org"))).status, 404);
+  const response = await api.GET(request("127.0.0.1:3030"));
+  const body = await response.json();
+  assert.equal(body.mode, "mock");
+  assert.equal(body.matches.demo, body.total);
+  assert.equal(body.albums, undefined);
+  assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
 test("evidencia exacta de edición prevalece, un vínculo ambiguo vuelve al artista", async () => {

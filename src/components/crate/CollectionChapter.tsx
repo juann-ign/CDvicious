@@ -18,7 +18,7 @@ import { CollectionGenreExplorer } from "./CollectionGenreExplorer";
 import type { AlbumItem } from "@/types/crate";
 import type { ArtistItem } from "@/types/artist";
 import { compareArtistEditions } from "@/lib/artistCaseLayout";
-import { collectionDecades, collectionGenreGroups, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres } from "@/lib/collectionFilters";
+import { collectionDecades, collectionGenreGroups, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres, UNCLASSIFIED_GENRE } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
@@ -300,6 +300,8 @@ export function CollectionChapter() {
   }, [albums]);
 
   const filterKey = JSON.stringify([decade, genre, year]);
+  const unclassified = genre === UNCLASSIFIED_GENRE;
+  const genreLabel = unclassified ? "Sin clasificar" : genre;
   const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
   const { totalPages, start, last, page: safePage } = collectionRailBounds(filtered.length, layout.rows, layout.columns, column);
   const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist, resetKey);
@@ -422,7 +424,7 @@ export function CollectionChapter() {
             else { setGenre(event.target.value); setGenrePanelOpen(false); }
           }} aria-label="Filtrar por género">
             <option value="all">Todos</option>
-            {genre !== "all" && !topGenres.some((item) => item.id === genre) && <option value={genre}>{genre} {verificationActive ? "(verificado)" : "(seleccionado)"}</option>}
+            {genre !== "all" && !topGenres.some((item) => item.id === genre) && <option value={genre}>{genreLabel}</option>}
             {topGenres.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             {offerVerification && <option value="__verify">Buscar en Spotify…</option>}
           </select>
@@ -446,7 +448,7 @@ export function CollectionChapter() {
           <span>Género</span>
           <button ref={genreExplorerTrigger} type="button" className={styles.genreExplorerButton} data-collection-genre={genre}
             aria-haspopup="dialog" aria-label="Explorar géneros" onClick={() => setGenreExplorerOpen(true)}>
-            <span>{genre === "all" ? "Explorar géneros" : genre}</span><span aria-hidden="true">▾</span>
+            <span>{genre === "all" ? "Explorar géneros" : genreLabel}</span><span aria-hidden="true">▾</span>
           </button>
         </div>}
         <label className={styles.field}>
@@ -475,7 +477,11 @@ export function CollectionChapter() {
         }}
         status={(explorerNotice || canRetryGenres || albumCoverage.classified > 0) ? <div className={styles.genreExplorerStatus}>
           {albumCoverage.classified > 0 && <p>{albumCoverage.classified} de {albums.length} discos con género
-            {!!albumCoverage.sourced && ` · ${albumCoverage.sourced} con fuente del álbum`}.</p>}
+            {!!albumCoverage.sourced && ` · ${albumCoverage.sourced} con fuente del álbum o edición`}.</p>}
+          {!loading && genresState !== "loading" && albumCoverage.classified < albums.length &&
+            <button type="button" className={styles.retryGenres} onClick={() => {
+              setVerification(null); setGenre(UNCLASSIFIED_GENRE); setGenreExplorerOpen(false);
+            }}>Ver sin clasificar ({albums.length - albumCoverage.classified})</button>}
           {explorerNotice && <p role="status">{explorerNotice}{(genreError?.status === 401 || collectionError?.status === 401) && <a href="/api/auth/login"> Conectar Spotify</a>}</p>}
           {canRetryGenres && <button type="button" className={styles.retryGenres}
             onClick={handleLoadGenres} disabled={genreWait > 0 || !albums.length}>
@@ -485,7 +491,7 @@ export function CollectionChapter() {
       />}
 
       {hasActiveFilters && <div className={styles.activeFilters} aria-label="Filtros activos">
-        {genre !== "all" && <button type="button" aria-label={`Quitar género: ${genre}`} onClick={() => setGenre("all")}>Género: {genre} <span aria-hidden="true">×</span></button>}
+        {genre !== "all" && <button type="button" aria-label={unclassified ? "Quitar filtro sin clasificar" : `Quitar género: ${genre}`} onClick={() => setGenre("all")}>{unclassified ? genreLabel : `Género: ${genreLabel}`} <span aria-hidden="true">×</span></button>}
         {decade !== "all" && <button type="button" aria-label={`Quitar década: ${decade}`} onClick={() => setDecade("all")}>Década: {decade === "unknown" ? "Sin fecha" : decade} <span aria-hidden="true">×</span></button>}
         {year !== "all" && <button type="button" aria-label={`Quitar año: ${year}`} onClick={() => setYear("all")}>Año: {year === "unknown" ? "Sin fecha" : year} <span aria-hidden="true">×</span></button>}
         {hasActiveFilters && <button type="button" className={styles.clearFilters}

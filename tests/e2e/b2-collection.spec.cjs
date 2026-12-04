@@ -8,8 +8,9 @@ test.afterEach(async ({ page }, testInfo) => { await saveEvidence(page, testInfo
 const decadeRow = (page) => collection(page).locator('[aria-label="Filtrar por década"]');
 const catalogSearch = (page) => page.getByRole("combobox", { name: "Buscar discos o artistas", exact: true });
 const genreStatus = (page) => explorer(page).getByRole("status");
-async function expectGenreAvailable(page, name) {
+async function expectGenreAvailable(page, name, parent) {
   await genreOptions(page).click();
+  if (parent) await option(page, `Subgéneros de ${parent}`).click();
   await expect(option(page, name)).toBeVisible();
   await page.keyboard.press("Escape");
 }
@@ -113,14 +114,14 @@ test("décadas y géneros son globales; búsqueda, década y género se combinan
   const pages = Math.ceil(albums.length / pageSize);
   expect(pages).toBeGreaterThan(1);
   for (const label of ["1970s", "1990s", "2010s", "2020s", "SIN FECHA"]) await expect(decadeRow(page).getByRole("option", { name: label, exact: true })).toHaveCount(1);
-  await expectGenreAvailable(page, "krautrock");
+  await expectGenreAvailable(page, "krautrock", "rock");
   await collection(page).getByRole("button", { name: "Siguiente", exact: true }).click();
   await expect(collection(page)).toContainText(`Página 2 de ${pages}`);
   await catalogSearch(page).fill("Radar");
   await catalogSearch(page).press("Escape");
   await expect(collection(page).getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
   await expect(decadeRow(page).getByRole("option", { name: "1970s", exact: true })).toHaveCount(1);
-  await expectGenreAvailable(page, "krautrock");
+  await expectGenreAvailable(page, "krautrock", "rock");
   await decadeRow(page).selectOption("2010s");
   await selectCollectionGenre(page, "jazz");
   await expect(cards(page)).toHaveCount(2);
@@ -137,7 +138,7 @@ test("décadas y géneros son globales; búsqueda, década y género se combinan
   await expect(collection(page)).toContainText("Sin resultados para estos filtros");
   await expect(cards(page)).toHaveCount(0);
   await expect(decadeRow(page).getByRole("option", { name: "1970s", exact: true })).toHaveCount(1);
-  await expectGenreAvailable(page, "krautrock");
+  await expectGenreAvailable(page, "krautrock", "rock");
   await collection(page).getByRole("button", { name: "Limpiar filtros", exact: true }).click();
   await expect(catalogSearch(page)).toHaveValue("");
   await expect(cards(page)).toHaveCount(albums.length);

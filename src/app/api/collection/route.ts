@@ -5,7 +5,7 @@ import mockCollection from "@/mocks/collection.json";
 import wikidata from "@/data/wikidata-genre-index.json";
 import publicAlbums from "@/data/public-album-genres.json";
 import { cached } from "@/lib/serverCache";
-import { hasEditionGenres, isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
+import { collectionGenreCoverage, hasEditionGenres, isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
 import { buildAlbumGenreIndex } from "@/lib/albumGenreIndex";
 import type { AlbumItem } from "@/types/crate";
 import {
@@ -33,7 +33,7 @@ class IncompleteGenres extends Error {
   constructor(readonly result: GenreResponse) { super("incomplete artist genres"); }
 }
 
-function genreResponse(result: GenreResponse) {
+function genreResponse(result: GenreResponse, diagnostic?: "mock" | "spotify") {
   const headers: Record<string, string> = {
     "X-CDV-Genres-State": result.state,
     "X-CDV-Genres-Resolved-Artists": String(result.resolved),
@@ -43,6 +43,14 @@ function genreResponse(result: GenreResponse) {
   if (result.error) {
     headers["X-CDV-Genres-Error-Status"] = String(result.error.status);
     if (result.error.retryAfter) headers["Retry-After"] = result.error.retryAfter;
+  }
+  if (diagnostic) {
+    return NextResponse.json({
+      mode: diagnostic,
+      ...collectionGenreCoverage(result.albums, diagnostic === "mock" ? () => false : matchPublicGenres.isAmbiguous),
+      spotify: { state: result.state, resolvedArtists: result.resolved, totalArtists: result.total,
+        status: result.error?.status, retryAfter: result.error?.retryAfter },
+    }, { headers });
   }
   return NextResponse.json(result.albums, { headers });
 }
@@ -149,11 +157,16 @@ async function fetchAllAlbums(accessToken: string) {
 }
 
 export async function GET(request: NextRequest) {
+  const diagnostics = request.nextUrl.searchParams.get("genreDiagnostics") === "1";
+  const mock = process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1";
+  if (diagnostics && (!["127.0.0.1", "[::1]", "localhost"].includes(request.nextUrl.hostname)
+    || !/^(?:127\.0\.0\.1|\[::1\]|localhost)(?::\d+)?$/.test(request.headers.get("host") ?? ""))) {
+    return NextResponse.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const diagnostic = diagnostics ? (mock ? "mock" : "spotify") : undefined;
+  const includeGenres = diagnostics || request.nextUrl.searchParams.get("includeGenres") === "1";
   // Dev/testing only: never touch session, server cache, or Spotify in mock mode.
-  if (process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1") {
-    const includeGenres =
-      request.nextUrl.searchParams.get("includeGenres") === "1";
-
+  if (mock) {
     if (!includeGenres) {
       return NextResponse.json(
         mockCollection.map((album) => ({ ...album, genres: [] })),
@@ -164,11 +177,8 @@ export async function GET(request: NextRequest) {
     const albums: AlbumItem[] = mockCollection.map((album) => ({ ...album, genres: normalizeGenres(album.genres), genreMetadata: {
       source: "demo", state: "complete", resolvedArtists: new Set(album.artists.map((artist) => artist.id)).size, totalArtists: new Set(album.artists.map((artist) => artist.id)).size,
     } }));
-    return genreResponse({ albums, state: albums.some((album) => album.genres?.length) ? "complete" : "empty", resolved: artists.size, total: artists.size });
+    return genreResponse({ albums, state: albums.some((album) => album.genres?.length) ? "complete" : "empty", resolved: artists.size, total: artists.size }, diagnostic);
   }
-
-  const includeGenres =
-    request.nextUrl.searchParams.get("includeGenres") === "1";
 
   const session = await getSession();
 
@@ -234,9 +244,9 @@ export async function GET(request: NextRequest) {
       },
     );
 
-    return genreResponse(withGenres);
+    return genreResponse(withGenres, diagnostic);
   } catch (error) {
-    if (error instanceof IncompleteGenres) return genreResponse(error.result);
+    if (error instanceof IncompleteGenres) return genreResponse(error.result, diagnostic);
     if (error instanceof SpotifyApiError) {
       const responseHeaders =
         error.retryAfter !== undefined
