@@ -150,7 +150,7 @@ test.describe("shared-case: contratos de estado y geometría con fixture WebGL e
     }));
     expect(visible).toBeGreaterThanOrEqual(0);
     const card = cards.nth(visible);
-    await card.click();
+    await card.dblclick();
     await expect(presentation(page)).toHaveAttribute("data-variant", "modal");
     await page.keyboard.press("Escape");
     await expect(card).toBeFocused();
@@ -247,7 +247,7 @@ test("shared-case: mock normal abre, cierra y reproduce desde Colección con con
   const savedAlbums = await (await catalogResponse).json();
   const savedAlbum = savedAlbums.find((album) => album.id === "mock-album-02");
   expect(savedAlbum).toBeTruthy();
-  await collection(page).locator('[data-collection-album-id="mock-album-02"]').click();
+  await collection(page).locator('[data-collection-album-id="mock-album-02"]').dblclick();
   await presentation(page).getByTestId("jewel-case-open-target").click();
   await expect(presentation(page)).toHaveAttribute("data-presentation", "open");
   await page.getByTestId("album-detail-page").getByRole("button", { name: "Cerrar caja", exact: true }).click();

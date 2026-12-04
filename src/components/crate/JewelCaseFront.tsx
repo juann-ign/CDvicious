@@ -9,6 +9,8 @@ import { collectionYear } from "@/lib/collectionFilters";
 interface JewelCaseFrontProps {
   album: AlbumItem;
   onSelect: (originEl: HTMLElement) => void;
+  activation?: "single" | "double";
+  tabIndex?: number;
   presentation?: "default" | "collection";
 }
 
@@ -16,6 +18,8 @@ export function JewelCaseFront({
   album,
   onSelect,
   presentation = "default",
+  activation = "single",
+  tabIndex,
 }: JewelCaseFrontProps) {
   const year = collectionYear(album.release_date);
   const edition = year === "unknown" ? "Sin fecha" : year;
@@ -26,7 +30,15 @@ export function JewelCaseFront({
     <button
       type="button"
       className={`${styles.case} ${material.finish}${presentation === "collection" ? ` ${styles.collectionCase}` : ""}`}
-      onClick={(e) => onSelect(e.currentTarget)}
+      tabIndex={tabIndex}
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
+      onClick={(e) => {
+        if (activation === "single" || e.detail === 0 || (e.nativeEvent as PointerEvent).pointerType === "touch") {
+          onSelect(e.currentTarget);
+        }
+      }}
+      onDoubleClick={activation === "double" ? (e) => onSelect(e.currentTarget) : undefined}
       aria-label={`${artist} — ${album.name}`}
       aria-description={presentation === "collection" ? [edition, genres].filter(Boolean).join(". ") : undefined}
       data-collection-album-id={presentation === "collection" ? album.id : undefined}

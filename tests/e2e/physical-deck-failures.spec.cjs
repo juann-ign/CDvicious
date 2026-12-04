@@ -123,7 +123,7 @@ async function prepare(page) {
   await expect(card).toBeVisible();
   const context = await contextState(page);
   expect(context.query).toBe("Nocturnal");
-  await card.click();
+  await card.dblclick();
   await expect(detail(page)).toBeVisible();
   await expect(presentation(page)).toHaveAttribute("data-presentation", "closed");
   return { prior, context };

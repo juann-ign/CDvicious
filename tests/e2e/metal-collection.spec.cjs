@@ -43,7 +43,7 @@ test('metal: resting controls meet contrast and keyboard focus stays visible; al
  });expect(contrasts.length).toBeGreaterThanOrEqual(6);for(const value of contrasts)expect(value).toBeGreaterThanOrEqual(4.5);
  const nav=page.getByRole('navigation',{name:'Navegación por capítulos',exact:true});await nav.getByRole('button').first().focus();await page.keyboard.press('Tab');await expect(nav.getByRole('button').nth(1)).toBeFocused();
  expect(await nav.getByRole('button').nth(1).evaluate(n=>getComputedStyle(n).outlineStyle)).toBe('solid');
- await cards(page).first().click();await expect(page.getByTestId('album-detail-page')).toBeVisible();
+ await cards(page).first().dblclick();await expect(page.getByTestId('album-detail-page')).toBeVisible();
  const close=page.getByTestId('album-detail-page').locator('header').getByRole('button',{name:'Volver',exact:true});
  expect(await close.locator('[aria-hidden]').evaluate(n=>getComputedStyle(n).color)).toBe('rgb(32, 52, 42)');
  const releaseText=await page.getByTestId('album-detail-page').locator('aside[aria-hidden="false"] small, aside[aria-hidden="false"] strong').evaluateAll(nodes=>nodes.map(n=>({color:getComputedStyle(n).color,size:parseFloat(getComputedStyle(n).fontSize)})));
@@ -107,7 +107,7 @@ test('metal: large catalog preserves focused identity on resize and album page r
    return {elided:artist.scrollWidth>artist.clientWidth,sameLine:Math.abs(a.bottom-y.bottom)<=2,yearFits:y.right<=b.right};
  },longArtist)).toEqual({elided:true,sameLine:true,yearFits:true});
  await page.screenshot({path:testInfo.outputPath('Tu-Coleccion-catalogo-1440x900.png')});
- await frame(page).locator(`[data-collection-album-id="${id}"]`).click();await expect(page.getByTestId('album-detail-page')).toBeVisible();await page.getByTestId('album-detail-page').locator('header').getByRole('button',{name:'Volver',exact:true}).click();await expect(frame(page).locator(`[data-collection-album-id="${id}"]`)).toBeFocused();
+ await frame(page).locator(`[data-collection-album-id="${id}"]`).dblclick();await expect(page.getByTestId('album-detail-page')).toBeVisible();await page.getByTestId('album-detail-page').locator('header').getByRole('button',{name:'Volver',exact:true}).click();await expect(frame(page).locator(`[data-collection-album-id="${id}"]`)).toBeFocused();
  const next=collection(page).getByRole('button',{name:'Siguiente',exact:true});
  const afterResize=Math.floor((compactCapacity+4)/expandedCapacity);
  const pageCount=Math.ceil(albums.length/expandedCapacity);

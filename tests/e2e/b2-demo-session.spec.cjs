@@ -98,7 +98,7 @@ async function expectConfirmedAlbum(page, album) {
 
 async function playCollectionAlbum(page, album, firstTrack) {
   await go(page, "Colección", 3);
-  await collection(page).getByRole("button", { name: `${album.artist} — ${album.name}`, exact: true }).click();
+  await collection(page).getByRole("button", { name: `${album.artist} — ${album.name}`, exact: true }).dblclick();
   const dialog = page.getByTestId("album-detail-page");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(firstTrack.name);

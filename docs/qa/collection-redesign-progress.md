@@ -1,4 +1,4 @@
-﻿# Rediseño de Colección
+# Rediseño de Colección
 
 Base local `dbed7b4487f08626946f3a8700c8138d166d8b21`. Rama `feat/collection-redesign`. Mock en `http://127.0.0.1:3026`. Las capturas se guardaron en `.qa/collection-review/`. Las capturas `after-dense-*` usan 72 registros de prueba para llenar la matriz.
 
@@ -10,9 +10,15 @@ Base local `dbed7b4487f08626946f3a8700c8138d166d8b21`. Rama `feat/collection-red
 - El PDF FIXES se leyó como referencia de densidad y apilamiento. Se mantuvo la superficie metálica para el control local. Referencias de interacción y contraste [Roon](https://help.roonlabs.com/portal/en/kb/articles/albums) y [WCAG](https://www.w3.org/TR/WCAG22/).
 - Baseline de regreso desde Artista y filtros verde sobre el mock previo. Pasaron las tres pruebas de geometría dirigidas y el recorrido de buscador local, regreso y transporte.
 
+## Bloque 2
+
+- El desplazamiento real del rail y los botones de página comparten la posición en columnas. El grab comienza al superar un umbral y termina en la columna más cercana. Un arrastre iniciado sobre una portada no abre su ficha.
+- La ficha abre con doble clic de mouse, Enter, Espacio o un toque. La última página muestra una ventana llena cuando el catálogo tiene suficientes discos, incluso si el salto final es más corto.
+- El recorrido E2E con 163 discos verifica el arrastre, el retorno desde la ficha, la selección con teclado y la última página. La grabación está en `.qa/collection-review/grab-final/`.
+- Pasaron tipado y 323 pruebas unitarias. La prueba amplia del shell global a 1280 px falla también en la base al buscar el control anterior `Play/Pause` durante su preparación.
+
 ## Próximos bloques
 
-- Bloque 2. Unificar paginación y grab con una posición de columna y activar ficha mediante doble clic, teclado y gesto táctil explícito. Conservación de IDs, foco y aislamiento del rail global pendientes.
 - Bloque 3. Spotify enriquece automáticamente a partir del artista y mantiene su procedencia. La búsqueda de verificación sigue disponible para cobertura incompleta. Investigué la API de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) y su [límite de peticiones](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting). Como siguiente paso, evaluar release group y barcode con fixtures ambiguos antes de invocar un proveedor alternativo. La validación de clasificación con una cuenta real queda pendiente.
 - Bloque 4. Pendiente del modelo de géneros y subgéneros. El PDF de referencia muestra pilas de portadas. La implementación debe conservar controles independientes para abrir un álbum y aplicar el filtro.
 

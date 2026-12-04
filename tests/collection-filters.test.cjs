@@ -415,3 +415,10 @@ test("B2 shape: una fecha numérica u objeto no se convierte en década confirma
   for (const invalid of [2024, { toString: () => "2024" }, true, null]) assert.equal(filters.collectionDecade(invalid), "unknown");
   assert.equal(filters.collectionDecade("2024"), "2020s");
 });
+
+test("column pagination reaches an incomplete last block without adding blank columns", () => {
+  const { collectionRailBounds } = load("src/lib/collectionLayout.ts");
+  assert.deepEqual({ ...collectionRailBounds(163, 4, 10, 2) }, { totalPages: 5, start: 2, last: 31, page: 0 });
+  assert.deepEqual({ ...collectionRailBounds(163, 4, 10, 100) }, { totalPages: 5, start: 31, last: 31, page: 4 });
+  assert.deepEqual({ ...collectionRailBounds(5, 4, 10, 9) }, { totalPages: 1, start: 0, last: 0, page: 0 });
+});

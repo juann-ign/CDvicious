@@ -19,7 +19,8 @@ import type { ArtistItem } from "@/types/artist";
 import { compareArtistEditions } from "@/lib/artistCaseLayout";
 import { collectionDecades, collectionGenres, collectionYears, filterCollection, normalizeGenres } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
-import { collectionLayout, pageForAnchor } from "@/lib/collectionLayout";
+import { useCollectionGrab } from "@/hooks/useCollectionGrab";
+import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
 import { exactAlbumSearch, normalizeSearchText } from "@/lib/searchText";
 
 export function CollectionChapter() {
@@ -49,13 +50,21 @@ export function CollectionChapter() {
   const [localQuery, setLocalQuery] = useState("");
   const [localTerm, setLocalTerm] = useState("");
   const localSearch = useRef<HTMLInputElement>(null);
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(0);
-  const savedPage = useRef({ page: 0, filters: "" });
+  const [column, setColumn] = useState(0);
+  const [layout, setLayout] = useState(() => collectionLayout(0, 0));
+  const savedPage = useRef({ column: 0, filters: "" });
   const returnPending = useRef(false);
   const gridHeading = useRef<HTMLHeadingElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const paginationRef = useRef({ page: 0, pageSize: 16, count: 0, anchorIndex: 0 });
+  const leadingAlbum = useRef(0);
+  const restoringAlbum = useRef<number | null>(null);
+  const layoutRows = useRef(0);
+  const stride = layout.pitch;
+  const strideRef = useRef(stride);
+  strideRef.current = stride;
+  const columnRef = useRef(column);
+  columnRef.current = column;
+  const pageSize = layout.capacity;
   const anchorIdRef = useRef<string | null>(null);
   const chapterRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(Date.now);
@@ -68,18 +77,18 @@ export function CollectionChapter() {
     const resize = () => {
       if (grid.hidden) return;
       const layout = collectionLayout(grid.clientWidth, grid.clientHeight);
-      grid.style.setProperty("--collection-columns", String(layout.columns));
+      grid.style.setProperty("--collection-rows", String(layout.rows));
       grid.style.setProperty("--collection-case-width", `${layout.caseWidth}px`);
-      grid.style.setProperty("--collection-gap", `${layout.gap}px`);
+      grid.style.setProperty("--collection-gap", `${layout.pitch - layout.caseWidth}px`);
       grid.style.setProperty("--collection-row-gap", `${layout.rowGap}px`);
       grid.style.setProperty("--collection-padding", `${layout.padding}px`);
       grid.style.setProperty("--collection-card-height", `${layout.cardHeight}px`);
-      const previous = paginationRef.current;
-      setPageSize(layout.capacity);
-      if (!layout.capacity || layout.capacity === previous.pageSize) return;
-      const nextPage = pageForAnchor(previous.page, previous.pageSize, layout.capacity, previous.count, previous.anchorIndex);
-      paginationRef.current = { ...previous, page: nextPage, pageSize: layout.capacity };
-      setPage(nextPage);
+      if (layout.rows && layoutRows.current !== layout.rows && layoutRows.current > 0) {
+        restoringAlbum.current = leadingAlbum.current;
+        setColumn(Math.floor(leadingAlbum.current / layout.rows));
+      }
+      if (layout.rows) layoutRows.current = layout.rows;
+      setLayout(layout);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(grid);
@@ -266,29 +275,39 @@ export function CollectionChapter() {
           : genreState === "error" ? genreError?.message : null;
 
   const filterKey = JSON.stringify([decade, genre, year]);
-  useEffect(() => {
-    if (returnPending.current && exploringArtist) return;
-    setPage(returnPending.current && savedPage.current.filters === filterKey ? savedPage.current.page : 0);
-    if (returnPending.current) {
-      returnPending.current = false;
-      gridHeading.current?.focus({ preventScroll: true });
-    }
-  }, [query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
-  useEffect(() => {
-    if (!exploringArtist && !query && !pickedAlbum) savedPage.current = { page, filters: filterKey };
-  }, [exploringArtist, filterKey, page, pickedAlbum, query]);
+  const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
+  const { totalPages, start, last, page: safePage } = collectionRailBounds(filtered.length, layout.rows, layout.columns, column);
+  const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist, resetKey);
+  const scrollToColumn = useCallback((target: number, smooth = false) => {
+    const node = gridRef.current;
+    if (!node || !stride) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollTo({ left: target * stride, behavior: smooth && !reduced ? "smooth" : "instant" });
+    if (!smooth || reduced) setColumn(Math.round(node.scrollLeft / stride));
+  }, [stride]);
 
-  // Keep the last usable page geometry while a temporarily short frame has no rows.
-  const anchorPageSize = pageSize || paginationRef.current.pageSize;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / anchorPageSize));
-  const safePage = Math.min(page, totalPages - 1);
-  const anchorIndex = filtered.findIndex((album) => album.id === anchorIdRef.current);
-  paginationRef.current = { page: safePage, pageSize: anchorPageSize, count: filtered.length,
-    anchorIndex: anchorIndex >= safePage * anchorPageSize && anchorIndex < (safePage + 1) * anchorPageSize ? anchorIndex : safePage * anchorPageSize };
-  const pageItems = filtered.slice(
-    safePage * pageSize,
-    safePage * pageSize + pageSize,
-  );
+  useLayoutEffect(() => {
+    if (exploringArtist) return;
+    const target = returnPending.current && savedPage.current.filters === filterKey ? savedPage.current.column : 0;
+    if (gridRef.current) gridRef.current.scrollLeft = target * (strideRef.current || 0);
+    columnRef.current = target;
+    setColumn(target);
+    if (returnPending.current) { returnPending.current = false; gridHeading.current?.focus({ preventScroll: true }); }
+  }, [resetKey, filterKey, exploringArtist]);
+
+  useLayoutEffect(() => {
+    if (exploringArtist || !pageSize) return;
+    if (restoringAlbum.current !== null) {
+      scrollToColumn(Math.min(last, Math.floor(restoringAlbum.current / layout.rows)));
+      restoringAlbum.current = null;
+    } else {
+      scrollToColumn(Math.min(columnRef.current, last));
+    }
+  }, [exploringArtist, last, layout.rows, pageSize, scrollToColumn]);
+
+  useEffect(() => {
+    if (!exploringArtist && !query && !pickedAlbum) savedPage.current = { column: start, filters: filterKey };
+  }, [exploringArtist, filterKey, start, pickedAlbum, query]);
 
   const handleSelect = useCallback((album: AlbumItem, origin: HTMLElement) => {
     anchorIdRef.current = album.id;
@@ -424,12 +443,21 @@ export function CollectionChapter() {
           onClick={() => { clearFilters(); if (view.kind === "grid") changeQuery(""); }}>Limpiar filtros</button>}
       </div>}
 
-      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize} onFocusCapture={(event) => {
+      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize}
+        data-lenis-prevent-touch data-lenis-prevent={grab.dragging ? true : undefined} data-grabbing={grab.dragging} {...grab.handlers}
+        onKeyDownCapture={grab.onKeyDownCapture}
+        onScroll={(event) => {
+          if (!stride || exploringArtist) return;
+          const visible = Math.round(event.currentTarget.scrollLeft / stride);
+          leadingAlbum.current = visible * layout.rows;
+          setColumn(visible);
+        }}
+        onFocusCapture={(event) => {
         const card = (event.target as HTMLElement).closest<HTMLElement>("[data-collection-album-id]");
         if (!card) return;
         anchorIdRef.current = card.dataset.collectionAlbumId ?? null;
         const index = filtered.findIndex((album) => album.id === anchorIdRef.current);
-        if (index >= 0) paginationRef.current.anchorIndex = index;
+        if (index >= 0) leadingAlbum.current = index;
       }}>
         {collectionState === "error" && !searchingCatalog && !pickedAlbum ? (
           <div className={styles.emptyState} role="alert"><div>{collectionError?.message}<div className={styles.recoveryActions}><button type="button" onClick={() => { setNow(Date.now()); void loadCollection(authenticated)?.catch(() => undefined); }} disabled={collectionWait > 0}>Reintentar colección</button>{collectionError?.status === 401 && <a href="/api/auth/login">Conectar Spotify</a>}</div>{collectionWait > 0 && <p>Reintento disponible en {collectionWait} s.</p>}</div></div>
@@ -445,20 +473,26 @@ export function CollectionChapter() {
           </div></div>
         ) : !pageSize && filtered.length > 0 ? (
           <div className={styles.emptyState} role="status">Ampliá la ventana para ver los discos.</div>
-        ) : pageItems.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <div className={styles.emptyState} role="status">{searchingCatalog || gridAlbums.length ? "Sin resultados para estos filtros" : "Colección vacía"}</div>
         ) : (
           <div className={styles.grid}>
-            {pageItems.map((album) => <JewelCaseFront key={album.id} album={album} presentation="collection" onSelect={(origin) => handleSelect(album, origin)} />)}
+            {filtered.map((album, index) => {
+              const slot = Math.floor(index / layout.rows);
+              const outside = slot < start || slot >= start + layout.columns;
+              return <JewelCaseFront key={album.id} album={album} presentation="collection"
+                activation="double" tabIndex={outside ? -1 : 0}
+                onSelect={(origin) => { if (grab.canOpen()) handleSelect(album, origin); }} />;
+            })}
           </div>
         )}
       </div>
 
       {!exploringArtist && <footer className={styles.footer}>
         {pageSize > 0 && totalPages > 1 && <>
-          <button type="button" className={styles.pageButton} disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Anterior</button>
+          <button type="button" className={styles.pageButton} disabled={start === 0} onClick={() => scrollToColumn(Math.max(0, start - layout.columns), true)}>Anterior</button>
           <span className={styles.pageLabel}>Página {safePage + 1} de {totalPages}</span>
-          <button type="button" className={styles.pageButton} disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Siguiente</button>
+          <button type="button" className={styles.pageButton} disabled={start >= last} onClick={() => scrollToColumn(Math.min(last, start + layout.columns), true)}>Siguiente</button>
         </>}
       </footer>}
       {exploringArtist && <section className={styles.artistArea} aria-label={artist ? `Discos de ${artist.name}` : "Discos del artista"}

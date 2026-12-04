@@ -316,7 +316,7 @@ test("P1 explicit pending-POST fixture: visual actions stay disabled through a r
   await expect(lift(page)).toBeEnabled();
   await rememberDisc(page);
   await go(page, "Colección", 3);
-  await grid(page).getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).click();
+  await grid(page).getByRole("button", { name: "Satélite Sur — Nocturnal FM", exact: true }).dblclick();
   const modal = page.getByTestId("album-detail-page");
   await modal.getByRole("button", { name: "Abrir caja", exact: true }).click();
   await expect(modal.getByTestId("jewel-case-presentation")).toHaveAttribute("data-presentation", "open");

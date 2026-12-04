@@ -53,7 +53,9 @@
 .activeFilters button { min-width: 0; min-height: 30px; max-width: 100%; padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid #68785f; border-radius: 0; background: var(--metal-control); color: #263c1d; font: var(--text-control, 14px)/1.2 var(--font-ui); cursor: pointer; }
 .activeFilters button span { margin-left: 8px; }
 .activeFilters .clearFilters { background: #263120; color: #cdf1a8; }
-.gridFrame { margin-inline: calc(24px - var(--chapter-inline-padding)); flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.gridFrame { margin-inline: calc(24px - var(--chapter-inline-padding)); flex: 1 1 auto; min-height: 0; overflow: hidden; scrollbar-width: none; touch-action: pan-y; }
+.gridFrame:has(.grid) { cursor: grab; }
+.gridFrame[data-grabbing="true"], .gridFrame[data-grabbing="true"] * { cursor: grabbing; user-select: none; }
 .artistArea {
   display: grid;
   flex: 1 1 auto;
@@ -68,12 +70,13 @@
 .artistNotice { margin: 0; color: var(--metal-ink); font: var(--text-control)/1.4 var(--font-ui); }
 .artistArea > .emptyState { min-height: 150px; height: auto; }
 .grid {
-  box-sizing: border-box; display: grid; width: 100%; height: 100%; min-height: 0;
-  grid-template-columns: repeat(var(--collection-columns), minmax(0, var(--collection-case-width)));
-  grid-auto-rows: var(--collection-card-height); justify-content: space-between; align-content: start; align-items: start;
+  box-sizing: border-box; display: grid; width: max-content; min-width: 100%; height: 100%; min-height: 0;
+  grid-template-rows: repeat(var(--collection-rows), var(--collection-card-height));
+  grid-auto-flow: column; grid-auto-columns: var(--collection-case-width); justify-content: start; align-content: start; align-items: start;
   gap: var(--collection-row-gap) var(--collection-gap); padding-block: var(--collection-padding);
 }
-.grid > * { width: 100%; min-width: 0; }
+.grid > * { width: 100%; min-width: 0; cursor: inherit; }
+.grid img { user-select: none; -webkit-user-drag: none; }
 .emptyState { display: grid; place-items: center; width: 100%; height: 100%; text-align: center; font: var(--text-reading, 17px)/1.5 var(--font-ui); color: #35432f; }
 .recoveryActions { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 15px; }
 .footer { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; flex: 0 0 39px; height: 39px; }
