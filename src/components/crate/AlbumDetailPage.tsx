@@ -249,6 +249,8 @@ export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayErr
               {edition && <span className={styles.edition}>{edition}</span>}
               {genres && <span className={styles.edition}>
                 {album.genreMetadata?.source === "spotify-artist" && "Géneros del artista · "}{genres}
+                {album.genreMetadata?.source === "musicbrainz-release" && album.genreMetadata.releaseId &&
+                  <> · <a href={`https://musicbrainz.org/release/${album.genreMetadata.releaseId}`} target="_blank" rel="noreferrer">MusicBrainz</a></>}
               </span>}
             </p>
           </div>

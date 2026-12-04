@@ -17,9 +17,24 @@ Base local `dbed7b4487f08626946f3a8700c8138d166d8b21`. Rama `feat/collection-red
 - El recorrido E2E con 163 discos verifica el arrastre, el retorno desde la ficha, la selección con teclado y la última página. La grabación está en `.qa/collection-review/grab-final/`.
 - Pasaron tipado y 323 pruebas unitarias. La prueba amplia del shell global a 1280 px falla también en la base al buscar el control anterior `Play/Pause` durante su preparación.
 
-## Próximos bloques
+## Bloque 3
 
-- Bloque 3. Spotify enriquece automáticamente a partir del artista y mantiene su procedencia. La búsqueda de verificación sigue disponible para cobertura incompleta. Investigué la API de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) y su [límite de peticiones](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting). Como siguiente paso, evaluar release group y barcode con fixtures ambiguos antes de invocar un proveedor alternativo. La validación de clasificación con una cuenta real queda pendiente.
-- Bloque 4. Pendiente del modelo de géneros y subgéneros. El PDF de referencia muestra pilas de portadas. La implementación debe conservar controles independientes para abrir un álbum y aplicar el filtro.
+Colección muestra el catálogo primero y usa el enriquecimiento automático existente. Si existe evidencia de una edición en MusicBrainz, el álbum conserva su ID de Spotify, muestra la procedencia y evita una consulta innecesaria al artista. Para los demás discos se conserva el fallback de artista, con estados de cobertura disponibles y caché de sesión. Las familias agrupan estilos explícitos, y un género padre nunca asigna automáticamente un subgénero.
+
+Se eligió un índice local de vínculos verificados. El servidor admite una lista JSON opcional en `CDV_MUSICBRAINZ_RELEASE_GENRES`. Cada registro tiene `spotifyId`, `releaseId` de MusicBrainz y `genres` documentados en esa edición. Cargar solo IDs provenientes de relaciones públicas verificadas de la edición y datos que se puedan reutilizar conforme a su licencia. Si un ID apunta a dos ediciones distintas, se descartan ambas correspondencias. El UPC, título, año y artistas sirven para confirmar una relación al preparar el índice. El texto por sí solo no identifica ediciones. La configuración vacía mantiene el fallback habitual. La ruta live se probó con fixtures, incluidos homónimos y vínculos conflictivos. Sigue pendiente cargar un índice real y verificar una cuenta autorizada.
+
+| Fuente | Evaluación |
+| --- | --- |
+| Spotify | El campo de géneros de álbum está deprecado y llega vacío. Los géneros de artista pueden faltar. Se conserva la caché temporal existente y no se transfieren los datos de la biblioteca a clasificadores externos. [Referencia de álbum](https://developer.spotify.com/documentation/web-api/reference/get-an-album) · [Términos](https://developer.spotify.com/terms) |
+| MusicBrainz | Puede distinguir una edición de su grupo, consultar por código de barras y devolver sus géneros. El servicio es gratuito para uso no comercial, sin clave, con User-Agent identificable y un promedio de una petición por segundo por IP. La licencia depende del tipo de dato. El índice local permite revisar la correspondencia y la licencia antes de incorporar registros. [API](https://musicbrainz.org/doc/MusicBrainz_API) · [Límites](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) · [Licencias](https://musicbrainz.org/doc/About/Data_License) |
+| Discogs | Distingue géneros y estilos por edición, con mejores identificadores cuando el catálogo incluye códigos de barras. Su API tiene términos específicos para acceso y reutilización. No se verificó cobertura para la biblioteca de CDvicious. [Identificadores](https://support.discogs.com/hc/en-us/articles/360005054893-Database-Guidelines-5-Barcodes-Identifiers) · [Términos](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use) |
+| Last.fm | Los tags de álbum son comunitarios y `album.getInfo` acepta MBID o artista y título. Requiere clave. Un tag por nombre compartido no prueba una edición. [API](https://www.last.fm/fr/api/show/album.getInfo) · [Términos](https://www.last.fm/tr/api/tos) |
+| ListenBrainz | Útil para historial y conteos por grupo MusicBrainz. Esos conteos no acreditan géneros de una edición. [Grupos de ediciones](https://listenbrainz.readthedocs.io/en/latest/developers/clickhouse-release-groups.html) |
+
+Rate Your Music se mantiene como referencia visual. No se utiliza scraping.
+
+## Bloque 4
+
+El PDF de referencia muestra pilas de portadas con acciones independientes para abrir un álbum y aplicar el filtro.
 
 La primera regresión del frente detectó un desplazamiento vertical del equipo al reducir la altura del shell. Se desacopló la altura de la escena física de la reserva del VFD. La prueba de geometría de Deck y Split pasó al repetirla, y la suite unitaria pasó con 322 pruebas.

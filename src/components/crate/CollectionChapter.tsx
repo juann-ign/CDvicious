@@ -17,7 +17,7 @@ import { GenreVerification, type VerifiedGenre } from "./GenreVerification";
 import type { AlbumItem } from "@/types/crate";
 import type { ArtistItem } from "@/types/artist";
 import { compareArtistEditions } from "@/lib/artistCaseLayout";
-import { collectionDecades, collectionGenres, collectionYears, filterCollection, normalizeGenres } from "@/lib/collectionFilters";
+import { collectionDecades, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
@@ -200,10 +200,15 @@ export function CollectionChapter() {
     const saved = new Map(albums.map((album) => [album.id, album]));
     return [...artistCatalog.items].sort(compareArtistEditions).map((album) => {
       const stored = saved.get(album.id);
-      return { ...album, genres: normalizeGenres([...(album.genres ?? []), ...(stored?.genres ?? []), ...pickedGenres]),
-        genreMetadata: album.genreMetadata ?? stored?.genreMetadata };
+      const albumEvidence = [album, stored].find(hasEditionGenres);
+      if (albumEvidence) return { ...album, genres: albumEvidence.genres, genreMetadata: albumEvidence.genreMetadata };
+      const genres = normalizeGenres([...(album.genres ?? []), ...(stored?.genres ?? []), ...pickedGenres]);
+      return { ...album, genres,
+        genreMetadata: album.genreMetadata ?? stored?.genreMetadata ?? (genres.length && artistGenres.source
+          ? { source: artistGenres.source, state: "complete" as const, resolvedArtists: 1, totalArtists: 1 }
+          : undefined) };
     });
-  }, [albums, artistCatalog.items, pickedGenres]);
+  }, [albums, artistCatalog.items, artistGenres.source, pickedGenres]);
   const gridAlbums = useMemo(() => {
     if (pickedAlbum) return [albums.find(({ id }) => id === pickedAlbum.id) ?? pickedAlbum];
     if (!searchingCatalog || !search.result?.albums.length) return albums;
@@ -219,8 +224,8 @@ export function CollectionChapter() {
   const verificationActive = verification?.genre === genre ? verification : null;
   const matchingIds = useMemo(() => new Set(verificationActive?.matchedArtistIds), [verificationActive]);
   const genreFilter = useCallback((album: AlbumItem, selectedArtistId?: string) =>
-    !verificationActive || normalizeGenres(album.genres).includes(genre) ||
-    Boolean(selectedArtistId && matchingIds.has(selectedArtistId)) || album.artists.some(({ id }) => matchingIds.has(id)),
+    !verificationActive || matchingGenre(album, genre) ||
+    (!hasEditionGenres(album) && (Boolean(selectedArtistId && matchingIds.has(selectedArtistId)) || album.artists.some(({ id }) => matchingIds.has(id)))),
   [genre, matchingIds, verificationActive]);
   const textMatches = useMemo(() => {
     if (!searchingCatalog) return gridAlbums;

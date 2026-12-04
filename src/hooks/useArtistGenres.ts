@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CatalogError } from "@/lib/catalogClient";
 import { fetchArtistGenres } from "@/lib/artistGenreClient";
+import type { ArtistGenreResponse } from "@/types/genres";
 
 type GenreLookup = {
   genres: string[];
+  source?: ArtistGenreResponse["source"];
   state: "idle" | "loading" | "complete" | "empty" | "unavailable" | "error";
   error: CatalogError | null;
 };
@@ -35,7 +37,7 @@ export function useArtistGenres(artistId: string | null | undefined, active: boo
     const explicitRetry = forcedArtist.current === artistId;
     forcedArtist.current = null;
     void fetchArtistGenres(artistId, controller.signal, explicitRetry).then((result) => {
-      publish({ genres: result.genres, state: result.state === "error" ? "error" : result.state, error: null });
+      publish({ genres: result.genres, source: result.source, state: result.state === "error" ? "error" : result.state, error: null });
     }).catch((cause: unknown) => {
       if (cancelled) return;
       publish({ ...previous, state: "error", error: cause instanceof CatalogError ? cause : new CatalogError(0) });
@@ -52,6 +54,7 @@ export function useArtistGenres(artistId: string | null | undefined, active: boo
 
   return {
     genres: current.genres,
+    source: current.source,
     state: active ? current.state : "idle" as const,
     error: current.error,
     waitSeconds,

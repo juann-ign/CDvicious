@@ -113,14 +113,29 @@ test("las décadas provienen del catálogo completo y validan calendario sin inv
 
 test("géneros normalizados se cuentan por álbum en todo el catálogo sin limitar opciones a diez", () => {
   const filters = load("src/lib/collectionFilters.ts");
-  assert.deepEqual(plain(filters.normalizeGenres([" Rock ", "rock", "  Synth   POP ", "", "\n"])), ["rock", "synth pop"]);
+  assert.deepEqual(plain(filters.normalizeGenres([" Rock ", "rock", "  Synth   POP ", "", "\n"])), ["rock", "synth-pop"]);
   assert.deepEqual(plain(filters.normalizeGenres("rock")), []);
   assert.deepEqual(plain(filters.normalizeGenres([null, 5, "Rock", {}, " ROCK "])), ["rock"]);
   const albums = [...complete, ...Array.from({ length: 40 }, (_, index) => makeAlbum(`page-${index}`, "1990", [`género ${index}`]))];
   const options = filters.collectionGenres(albums);
-  assert.equal(options.length, 43);
+  assert.equal(options.length, 45);
   assert.equal(options.find((item) => item.id === "rock").count, 1);
-  assert.equal(options.some((item) => item.id === "género 39"), true);
+  assert.equal(options.some((item) => item.id === "genero 39"), true);
+});
+
+test("subgéneros multigénero aparecen bajo sus familias sin inferir subgéneros de un padre", () => {
+  const { collectionGenreGroups, filterCollection } = load("src/lib/collectionFilters.ts");
+  const albums = [
+    makeAlbum("glam", "1972", ["Glam Rock", "ROCK"]),
+    makeAlbum("parent", "1982", ["Rock"]),
+    makeAlbum("two-families", "1986", ["Synthpop", "Música Electrónica"]),
+    makeAlbum("unclassified", "2022"),
+  ];
+  const groups = collectionGenreGroups(albums);
+  assert.deepEqual(plain(groups.find(({ id }) => id === "rock").albums.map(({ id }) => id)), ["glam", "parent"]);
+  assert.deepEqual(plain(groups.find(({ id }) => id === "pop").subgenres.map(({ id }) => id)), ["synth-pop"]);
+  assert.deepEqual(plain(filterCollection(albums, "", "all", "glam rock").map(({ id }) => id)), ["glam"]);
+  assert.equal(groups.some(({ albums }) => albums.some(({ id }) => id === "unclassified")), false);
 });
 
 test("géneros de artistas preservan lotes exitosos y distinguen faltantes de vacío confirmado", async () => {
@@ -264,7 +279,7 @@ test("wrapper legacy conserva los géneros obtenidos ante fallo parcial", async 
   assert.deepEqual(plain(await api.fetchArtistGenres("private-token", ["a", "b", "c"])), { a: ["rock"], b: [] });
 });
 
-function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false }) {
+function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false, editions }) {
   class SpotifyApiError extends Error {
     constructor(message, status, reason, retryAfter) { super(message); Object.assign(this, { status, reason, retryAfter }); }
   }
@@ -277,9 +292,34 @@ function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = fal
     "@/lib/collectionFilters": load("src/lib/collectionFilters.ts"),
     "@/lib/serverCache": { cached: async (key, _ttl, loader) => { if (expireBase && key.startsWith("collection:base:")) return loader(); if (cache.has(key)) return cache.get(key); const result = await loader(); cache.set(key, result); return result; } },
     "@/lib/spotify": { SpotifyApiError, fetchSpotifyWebApi: fetchAlbums, fetchArtistGenresDetailed: detailed },
-  }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: mock ? "1" : "0" } } });
+  }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: mock ? "1" : "0", CDV_MUSICBRAINZ_RELEASE_GENRES: editions } } });
 }
 const collectionRequest = (genres) => ({ nextUrl: new URL(`http://local/api/collection?includeGenres=${genres ? "1" : "0"}`) });
+
+test("evidencia exacta de edición prevalece, un vínculo ambiguo vuelve al artista", async () => {
+  const linked = "A".repeat(22);
+  const ambiguous = "B".repeat(22);
+  const releaseId = "00000000-0000-0000-0000-000000000001";
+  const otherRelease = "00000000-0000-0000-0000-000000000002";
+  const first = makeAlbum(linked, "1994");
+  const second = makeAlbum(ambiguous, "2024", [], { name: first.name, artists: first.artists });
+  const api = collectionRoute({
+    editions: JSON.stringify([
+      { spotifyId: linked, releaseId, genres: [" Jazz Fusion "] },
+      { spotifyId: ambiguous, releaseId, genres: ["Glam Rock"] },
+      { spotifyId: ambiguous, releaseId: otherRelease, genres: ["Pop"] },
+    ]),
+    fetchAlbums: async () => Response.json({ items: [first, second].map((album) => ({ album })), next: null }),
+    detailed: async (_token, ids) => ({
+      byArtist: { [first.artists[0].id]: ["rock"] }, requestedArtistIds: ids, unresolvedArtistIds: [],
+    }),
+  });
+  const result = await (await api.GET(collectionRequest(true))).json();
+  assert.deepEqual(result.map(({ id, genres, genreMetadata }) => [id, genres, genreMetadata.source]), [
+    [linked, ["jazz fusion"], "musicbrainz-release"], [ambiguous, ["rock"], "spotify-artist"],
+  ]);
+  assert.equal(result[0].genreMetadata.releaseId, releaseId);
+});
 
 test("enriquecimiento cacheado no devuelve el catálogo anterior al vencer la caché base", async () => {
   let current = [makeAlbum("old", "1994")];

@@ -1,7 +1,24 @@
 import type { AlbumItem } from "@/types/crate";
-import { matchesSearchText } from "./searchText";
+import { matchesSearchText, normalizeSearchText } from "./searchText";
 
 export type CollectionFilterOption = { id: string; label: string; count: number };
+export type GenreGroup = { id: string; albums: AlbumItem[]; subgenres: GenreGroup[] };
+
+const genreAliases = new Map([
+  ["electronica", "electronic"], ["musica electronica", "electronic"],
+  ["hip-hop", "hip hop"], ["hiphop", "hip hop"],
+  ["post punk", "post-punk"], ["shoegazing", "shoegaze"],
+  ["synth pop", "synth-pop"], ["synthpop", "synth-pop"],
+  ["indie-rock", "indie rock"], ["alternative-rock", "alternative rock"],
+]);
+
+const genreParents = new Map<string, readonly string[]>([
+  ["alternative rock", ["rock"]], ["indie rock", ["rock", "indie"]],
+  ["post-punk", ["rock", "punk"]], ["shoegaze", ["rock", "indie"]],
+  ["glam rock", ["rock"]], ["progressive rock", ["rock"]],
+  ["ambient", ["electronic"]], ["synth-pop", ["electronic", "pop"]],
+  ["dream pop", ["indie", "pop"]], ["jazz fusion", ["jazz"]],
+]);
 
 const nonemptyText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 export function isCollectionAlbum(value: unknown): value is AlbumItem {
@@ -21,7 +38,67 @@ export function normalizeCollectionAlbum(album: AlbumItem): AlbumItem {
 export function normalizeGenres(values: unknown): string[] {
   const entries: unknown[] = Array.isArray(values) ? values : [];
   return [...new Set(entries.filter((value): value is string => typeof value === "string")
-    .map((value) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase()).filter(Boolean))];
+    .map((value) => normalizeSearchText(value).replace(/[‐‑–]/g, "-"))
+    .map((value) => genreAliases.get(value) ?? value).filter(Boolean))];
+}
+
+export function matchingGenre(album: AlbumItem, genre: string) {
+  return normalizeGenres(album.genres).some((id) => id === genre || genreParents.get(id)?.includes(genre));
+}
+
+export function hasEditionGenres(album: AlbumItem | undefined) {
+  return Boolean(album?.genres?.length &&
+    (album.genreMetadata?.source === "musicbrainz-release" || album.genreMetadata?.source === "demo"));
+}
+
+// Independently sourced release links only. Reused Spotify IDs with conflicting
+// MusicBrainz releases are withheld. No title/artist guess crosses editions.
+export function readEditionGenres(input: string | undefined) {
+  const index = new Map<string, { releaseId: string; genres: string[] }>();
+  const ambiguous = new Set<string>();
+  if (!input) return index;
+  let records: unknown;
+  try { records = JSON.parse(input); } catch { return index; }
+  if (!Array.isArray(records)) return index;
+  for (const item of records) {
+    if (typeof item?.spotifyId !== "string" || !/^[a-zA-Z0-9]{22}$/.test(item.spotifyId)
+      || typeof item.releaseId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(item.releaseId)) continue;
+    const { spotifyId } = item;
+    const releaseId = item.releaseId.toLowerCase();
+    const previous = index.get(spotifyId);
+    if (previous && previous.releaseId !== releaseId) {
+      index.delete(spotifyId);
+      ambiguous.add(spotifyId);
+    } else if (!ambiguous.has(spotifyId)) {
+      index.set(spotifyId, { releaseId, genres: normalizeGenres([...(previous?.genres ?? []), ...normalizeGenres(item.genres)]) });
+    }
+  }
+  return index;
+}
+
+export function collectionGenreGroups(albums: readonly AlbumItem[]): GenreGroup[] {
+  const families = new Map<string, { albums: Map<string, AlbumItem>; subgenres: Map<string, GenreGroup> }>();
+  const seen = new Set<string>();
+  for (const album of albums) {
+    if (seen.has(album.id)) continue;
+    seen.add(album.id);
+    for (const genre of normalizeGenres(album.genres)) {
+      const parents = genreParents.get(genre) ?? [genre];
+      for (const family of parents) {
+        let group = families.get(family);
+        if (!group) families.set(family, group = { albums: new Map(), subgenres: new Map() });
+        group.albums.set(album.id, album);
+        if (family === genre) continue;
+        let child = group.subgenres.get(genre);
+        if (!child) group.subgenres.set(genre, child = { id: genre, albums: [], subgenres: [] });
+        child.albums.push(album);
+      }
+    }
+  }
+  const sortGroups = (a: GenreGroup, b: GenreGroup) => b.albums.length - a.albums.length || a.id.localeCompare(b.id);
+  return Array.from(families, ([id, group]) => ({
+    id, albums: [...group.albums.values()], subgenres: [...group.subgenres.values()].sort(sortGroups),
+  })).sort(sortGroups);
 }
 
 // Spotify dates have year, month or day precision. Reject malformed calendar
@@ -58,7 +135,10 @@ export function collectionDecades(albums: readonly AlbumItem[]): CollectionFilte
 
 export function collectionGenres(albums: readonly AlbumItem[]): CollectionFilterOption[] {
   const counts = new Map<string, number>();
-  for (const album of albums) for (const genre of normalizeGenres(album.genres)) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  for (const album of albums) {
+    const genres = new Set(normalizeGenres(album.genres).flatMap((id) => [id, ...(genreParents.get(id) ?? [])]));
+    for (const genre of genres) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([id, count]) => ({ id, label: id.toLocaleUpperCase(), count }));
 }
@@ -81,5 +161,5 @@ export function filterCollection<T extends AlbumItem>(albums: readonly T[], quer
   return albums.filter((album) => matchesSearchText(query, album.name, ...album.artists.map((artist) => artist.name))
     && (decade === "all" || collectionDecade(album.release_date) === decade)
     && (year === "all" || collectionYear(album.release_date) === year)
-    && (genre === "all" || normalizeGenres(album.genres).includes(normalizedGenre)));
+    && (genre === "all" || matchingGenre(album, normalizedGenre)));
 }

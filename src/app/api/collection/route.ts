@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, getValidAccessToken } from "@/lib/session";
 import mockCollection from "@/mocks/collection.json";
 import { cached } from "@/lib/serverCache";
-import { isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
+import { isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres, readEditionGenres } from "@/lib/collectionFilters";
 import type { AlbumItem } from "@/types/crate";
 import {
   fetchArtistGenresDetailed,
@@ -14,6 +14,7 @@ import {
 const SPOTIFY_MAX_LIMIT = 50;
 const COLLECTION_BASE_TTL_MS = 2 * 60 * 1000;
 const COLLECTION_GENRES_TTL_MS = 10 * 60 * 1000;
+const editionGenres = readEditionGenres(process.env.CDV_MUSICBRAINZ_RELEASE_GENRES);
 
 type GenreResponse = {
   albums: AlbumItem[];
@@ -202,7 +203,7 @@ export async function GET(request: NextRequest) {
       genresKey,
       COLLECTION_GENRES_TTL_MS,
       async () => {
-        const allArtistIds = allAlbums.flatMap((album) =>
+        const allArtistIds = allAlbums.filter(({ id }) => !editionGenres.get(id)?.genres.length).flatMap((album) =>
           album.artists.map((artist) => artist.id),
         );
 
@@ -213,6 +214,10 @@ export async function GET(request: NextRequest) {
         );
 
         const albums: AlbumItem[] = allAlbums.map((album) => {
+          const edition = editionGenres.get(album.id);
+          if (edition?.genres.length) return { ...album, genres: edition.genres, genreMetadata: {
+            source: "musicbrainz-release", releaseId: edition.releaseId, state: "complete", resolvedArtists: 0, totalArtists: 0,
+          } };
           const ids = [...new Set(album.artists.map((artist) => artist.id).filter(Boolean))];
           const resolvedArtists = ids.filter((id) => Object.hasOwn(fetched.byArtist, id)).length;
           return { ...album, genres: normalizeGenres(ids.flatMap((id) => fetched.byArtist[id] ?? [])), genreMetadata: {
@@ -223,7 +228,7 @@ export async function GET(request: NextRequest) {
         const resolved = Object.keys(fetched.byArtist).length;
         const incomplete = fetched.unresolvedArtistIds.length > 0 || albums.some((album) => album.genreMetadata?.state === "unavailable");
         const result: GenreResponse = { albums, resolved, total: fetched.requestedArtistIds.length, error: fetched.error,
-          state: incomplete ? resolved ? "partial" : !fetched.error && fetched.unavailableArtistIds?.length ? "unavailable" : "error" : albums.some((album) => album.genres?.length) ? "complete" : "empty" };
+          state: incomplete ? resolved || albums.some((album) => album.genres?.length) ? "partial" : !fetched.error && fetched.unavailableArtistIds?.length ? "unavailable" : "error" : albums.some((album) => album.genres?.length) ? "complete" : "empty" };
         if (incomplete) throw new IncompleteGenres(result);
         return result;
       },

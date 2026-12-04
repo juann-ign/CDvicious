@@ -25,7 +25,8 @@ export function JewelCaseFront({
   const edition = year === "unknown" ? "Sin fecha" : year;
   const artist = album.artists.map((item) => item.name).join(", ");
   const primaryGenre = album.genres?.[0];
-  const genres = primaryGenre ? `Géneros del artista · ${album.genres?.join(", ")}` : undefined;
+  const artistGenres = album.genreMetadata?.source === "spotify-artist";
+  const genres = primaryGenre ? `${artistGenres ? "Géneros del artista" : "Géneros"} · ${album.genres?.join(", ")}` : undefined;
   return (
     <button
       type="button"
@@ -60,7 +61,7 @@ export function JewelCaseFront({
           <span className={`${styles.year} ${styles.fixed}`}>{edition}</span>
         </span>
         <small className={styles.genre} title={genres}>
-          {primaryGenre && <><span className={styles.ellipsis}>{primaryGenre}</span><span className={styles.fixed}>(artista)</span></>}
+          {primaryGenre && <><span className={styles.ellipsis}>{primaryGenre}</span>{artistGenres && <span className={styles.fixed}>(artista)</span>}</>}
         </small>
       </span>}
     </button>
