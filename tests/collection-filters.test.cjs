@@ -30,10 +30,10 @@ test("los discos afines priorizan subgéneros compartidos y fuentes del álbum",
   assert.deepEqual(plain(matches.map(({ album, match, genres, artistFallback }) => [album.id, match, genres, artistFallback])), [
     ["verified", "genre", ["dream pop"], false],
     ["artist", "genre", ["dream pop"], true],
-    ["broad", "genre", ["indie"], false],
-    ["family", "family", ["pop"], false],
   ]);
   assert.equal(relatedAlbums(album("unclassified", []), [verified]).length, 0);
+  const edition = { ...verified, id: "another-edition" };
+  assert.equal(relatedAlbums(verified, [edition, fallback]).length, 1);
 });
 
 test("enriquecimiento conserva catálogo, orden y edición actuales por ID", async () => {
