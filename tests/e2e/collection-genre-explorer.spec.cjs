@@ -55,3 +55,23 @@ test("the five stack positions remain individually actionable with reduced motio
     await expect(trigger(page)).toBeFocused();
   }
 });
+
+test("suggests records by shared genre and keeps the original collection focus", async ({ page }) => {
+  await page.goto("/?chapter=collection");
+  await expect(collection(page).locator("[data-collection-album-id]").first()).toBeVisible();
+  await trigger(page).click();
+  const electronic = explorer(page).getByRole("list", { name: "Álbumes de electronic", exact: true });
+  await electronic.getByRole("button").first().click();
+  const detail = page.getByTestId("album-detail-page");
+  const original = await detail.getAttribute("data-album-id");
+  await detail.getByRole("button", { name: "Discos afines", exact: true }).press("Enter");
+  const suggestions = detail.getByRole("region", { name: "Discos afines de tu colección" });
+  const candidate = suggestions.getByRole("button").first();
+  await expect(candidate).toContainText(/Género|Familia/);
+  await candidate.click();
+  await expect(detail).not.toHaveAttribute("data-album-id", original);
+  const back = detail.getByRole("button", { name: "Volver", exact: true });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  await expect(trigger(page)).toBeFocused();
+});

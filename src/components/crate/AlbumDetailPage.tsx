@@ -3,11 +3,13 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import type { AlbumItem } from "@/types/crate";
 import { JewelCasePresentation } from "./JewelCasePresentation";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
@@ -15,6 +17,7 @@ import { createDiscPlaybackExecution, type StartPlayExecution } from "@/lib/disc
 import { captureDiscOrigin } from "@/lib/discFlightGeometry";
 import { prepareMechanicalDockClick } from "@/lib/mechanicalDockClick";
 import { collectionYear } from "@/lib/collectionFilters";
+import type { RelatedAlbum } from "@/lib/relatedAlbums";
 export type { PlayExecutionResult, StartPlayExecution } from "@/lib/discPlayback";
 import styles from "./AlbumDetailPage.module.css";
 
@@ -25,6 +28,35 @@ interface AlbumDetailPageProps {
   onPlay?: (originEl: HTMLElement, executePlayback: StartPlayExecution) => boolean | void;
   initialPlayError?: string | null;
   playOnOpen?: boolean;
+  suggestions?: RelatedAlbum[];
+  onBrowseAlbum?: (album: AlbumItem) => void;
+}
+
+function genreCredit(metadata: AlbumItem["genreMetadata"]) {
+  switch (metadata?.source) {
+    case "spotify-artist":
+      return { label: "Géneros del artista" };
+    case "musicbrainz-release":
+      return {
+        label: "Géneros de la edición",
+        provider: "MusicBrainz",
+        href: metadata.releaseId ? `https://musicbrainz.org/release/${encodeURIComponent(metadata.releaseId)}` : undefined,
+      };
+    case "musicbrainz-release-group":
+      return {
+        label: "Géneros del álbum",
+        provider: "MusicBrainz",
+        href: metadata.sourceId ? `https://musicbrainz.org/release-group/${encodeURIComponent(metadata.sourceId)}` : undefined,
+      };
+    case "wikidata-album":
+      return {
+        label: "Géneros del álbum",
+        provider: "Wikidata",
+        href: metadata.sourceId ? `https://www.wikidata.org/wiki/${encodeURIComponent(metadata.sourceId)}` : undefined,
+      };
+    default:
+      return null;
+  }
 }
 
 /** The scrollable legacy home has no rail content host. */
@@ -44,11 +76,15 @@ export function StandaloneAlbumDetailPage(props: AlbumDetailPageProps) {
   return createPortal(<div className={styles.standalone}><AlbumDetailPage {...props} /></div>, document.body);
 }
 
-export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false }: AlbumDetailPageProps) {
+export function AlbumDetailPage({
+  album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false, suggestions = [], onBrowseAlbum,
+}: AlbumDetailPageProps) {
   const [isCaseOpen, setIsCaseOpen] = useState(Boolean(initialPlayError));
   const [isPlayPending, setIsPlayPending] = useState(false);
   const [isOpeningForPlay, setIsOpeningForPlay] = useState(false);
   const [playError, setPlayError] = useState<string | null>(initialPlayError);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const suggestionsId = useId();
   const { deviceId, isReady, player } = useSpotifyPlayer();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const playButtonRef = useRef<HTMLButtonElement>(null);
@@ -233,6 +269,8 @@ export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayErr
   const year = collectionYear(album.release_date);
   const edition = [year !== "unknown" ? `Edición ${year}` : null, album.label?.trim()].filter(Boolean).join(" · ");
   const genres = album.genres?.filter((genre) => genre.trim()).slice(0, 3).join(", ");
+  const credit = genreCredit(album.genreMetadata);
+  const canSuggest = Boolean(suggestions.length && onBrowseAlbum);
   return (
     <section className={styles.page} aria-label={`${album.name} — ${artists}`} data-testid="album-detail-page"
       data-album-id={album.id} data-lenis-prevent>
@@ -248,9 +286,8 @@ export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayErr
               <span>{artists}</span>
               {edition && <span className={styles.edition}>{edition}</span>}
               {genres && <span className={styles.edition}>
-                {album.genreMetadata?.source === "spotify-artist" && "Géneros del artista · "}{genres}
-                {album.genreMetadata?.source === "musicbrainz-release" && album.genreMetadata.releaseId &&
-                  <> · <a href={`https://musicbrainz.org/release/${album.genreMetadata.releaseId}`} target="_blank" rel="noreferrer">MusicBrainz</a></>}
+                {credit && `${credit.label} · `}{genres}
+                {credit?.href && <> · <a href={credit.href} target="_blank" rel="noreferrer">{credit.provider}</a></>}
               </span>}
             </p>
           </div>
@@ -270,8 +307,30 @@ export function AlbumDetailPage({ album, onClose, onLoad, onPlay, initialPlayErr
               <span aria-hidden="true">▶</span>
               {isOpeningForPlay ? "Abriendo caja…" : isPlayPending ? "Esperando a Spotify…" : "Reproducir álbum"}
             </button>
+            {canSuggest && <button type="button" className={styles.hardwareButton}
+              onClick={() => !busyRef.current && setShowSuggestions((open) => !open)} disabled={busy}
+              aria-expanded={showSuggestions} aria-controls={suggestionsId}>Discos afines</button>}
           </div>
           {playError && <p className={styles.playError} role="alert" aria-live="polite">{playError}</p>}
+          {canSuggest && <section className={styles.suggestions} id={suggestionsId} hidden={!showSuggestions}
+            aria-labelledby={`${suggestionsId}-title`}>
+            <h3 id={`${suggestionsId}-title`}>Discos afines de tu colección</h3>
+            {showSuggestions && <ul>
+              {suggestions.map(({ album: other, genres: sharedGenres, match, artistFallback }) => <li key={other.id}>
+                <button type="button" className={styles.suggestion} disabled={busy}
+                  onClick={() => !busyRef.current && onBrowseAlbum?.(other)}>
+                  {other.images[0]?.url && <Image className={styles.suggestionCover} src={other.images[0].url}
+                    alt="" width={48} height={48} unoptimized />}
+                  <span>
+                    <strong>{other.name}</strong>
+                    <span>{other.artists.map(({ name }) => name).join(", ")}</span>
+                    <small>{match === "family" ? "Familia" : "Género"} · {sharedGenres.slice(0, 2).join(", ")}
+                      {artistFallback && " · incluye género de artista"}</small>
+                  </span>
+                </button>
+              </li>)}
+            </ul>}
+          </section>}
         </footer>
       </div>
     </section>
