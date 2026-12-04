@@ -5,6 +5,9 @@ export type CollectionFilterOption = { id: string; label: string; count: number 
 export type GenreGroup = { id: string; albums: AlbumItem[]; subgenres: GenreGroup[] };
 
 const genreAliases = new Map([
+  ["rock music", "rock"], ["pop music", "pop"], ["jazz music", "jazz"],
+  ["electronic music", "electronic"], ["heavy metal music", "heavy metal"],
+  ["argentine rock", "rock argentino"], ["argentinian rock", "rock argentino"],
   ["electronica", "electronic"], ["musica electronica", "electronic"],
   ["hip-hop", "hip hop"], ["hiphop", "hip hop"],
   ["post punk", "post-punk"], ["shoegazing", "shoegaze"],
@@ -19,6 +22,12 @@ const genreParents = new Map<string, readonly string[]>([
   ["art rock", ["rock"]], ["glam rock", ["rock"]], ["progressive rock", ["rock"]],
   ["ambient", ["electronic"]], ["synth-pop", ["electronic", "pop"]],
   ["dream pop", ["indie", "pop"]], ["jazz fusion", ["jazz"]],
+  ["rock argentino", ["rock"]], ["rock en español", ["rock"]],
+  ["hard rock", ["rock"]], ["blues rock", ["rock", "blues"]], ["pop rock", ["rock", "pop"]],
+  ["psychedelic rock", ["rock"]], ["garage rock", ["rock"]],
+  ["heavy metal", ["metal"]], ["thrash metal", ["metal"]], ["progressive metal", ["metal"]],
+  ["alternative hip hop", ["hip hop"]], ["east coast hip hop", ["hip hop"]],
+  ["southern hip hop", ["hip hop"]], ["hardcore hip hop", ["hip hop"]],
 ]);
 
 const nonemptyText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -47,9 +56,12 @@ export function matchingGenre(album: AlbumItem, genre: string) {
   return normalizeGenres(album.genres).some((id) => id === genre || genreParents.get(id)?.includes(genre));
 }
 
+export function genreFamilies(genre: string): readonly string[] {
+  return genreParents.get(genre) ?? [];
+}
+
 export function hasEditionGenres(album: AlbumItem | undefined) {
-  return Boolean(album?.genres?.length &&
-    (album.genreMetadata?.source === "musicbrainz-release" || album.genreMetadata?.source === "demo"));
+  return Boolean(album?.genres?.length && album.genreMetadata?.source && album.genreMetadata.source !== "spotify-artist");
 }
 
 // Independently sourced release links only. Reused Spotify IDs with conflicting

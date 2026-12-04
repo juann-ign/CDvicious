@@ -1,0 +1,18 @@
+[
+  {"source":"wikidata-album","id":"Q3284213","title":"Jessico","artists":["Babasónicos"],"year":2001,"genres":["pop rock","rock","alternative rock"]},
+  {"source":"wikidata-album","id":"Q6463971","title":"La mosca y la sopa","artists":["Patricio Rey y sus Redonditos de Ricota"],"year":1991,"genres":["rock"]},
+  {"source":"wikidata-album","id":"Q955243","title":"Favourite Worst Nightmare","artists":["Arctic Monkeys"],"year":2007,"genres":["indie rock"],"spotifyId":"59XAi6zZHJUlQMPGNqbps4"},
+  {"source":"wikidata-album","id":"Q842126","title":"Whatever People Say I Am, That's What I'm Not","artists":["Arctic Monkeys"],"year":2006,"genres":["indie rock"],"spotifyId":"0ndGMh4twJNzPpr5XtHTR2"},
+  {"source":"wikidata-album","id":"Q3354068","title":"Operation: Doomsday","artists":["MF DOOM"],"year":1999,"genres":["hip hop"]},
+  {"source":"wikidata-album","id":"Q2333298","title":"Madvillainy","artists":["Madvillain"],"year":2004,"genres":["alternative hip hop","jazz rap","experimental hip hop","underground hip hop"],"spotifyId":"01FCoGEQ3NFWF4fHJzdiax"},
+  {"source":"wikidata-album","id":"Q378166","title":"Stankonia","artists":["OutKast"],"year":2000,"genres":["southern hip hop","hip hop","techno","psychedelic funk"],"spotifyId":"2tm3Ht61kqqRZtIYsBjxEj"},
+  {"source":"wikidata-album","id":"Q745850","title":"Sticky Fingers","artists":["The Rolling Stones"],"year":1971,"genres":["hard rock","rock and roll"],"spotifyId":"192SXTtkShFKcmAIZGkSBY"},
+  {"source":"wikidata-album","id":"Q201940","title":"Led Zeppelin IV","artists":["Led Zeppelin"],"year":1971,"genres":["hard rock","rock and roll","blues rock","folk rock","heavy metal","british rock"],"spotifyId":"5EyIDBAqhnlkAHqvPRwdbX"},
+  {"source":"wikidata-album","id":"Q19049","title":"Flowers","artists":["The Rolling Stones"],"year":1967,"genres":["rock"],"spotifyId":"0z2AF60sMpBcIrWh797cBi"},
+  {"source":"wikidata-album","id":"Q844791","title":"Please","artists":["Pet Shop Boys"],"year":1986,"genres":["synth-pop"],"spotifyId":"0AwBxVtsvLVwmaVwwe5beS"},
+  {"source":"wikidata-album","id":"Q928076","title":"Introspective","artists":["Pet Shop Boys"],"year":1988,"genres":["synth-pop"],"spotifyId":"5rV1l8OgNRlryYfEzJ2IER"},
+  {"source":"wikidata-album","id":"Q747526","title":"The College Dropout","artists":["Kanye West"],"year":2004,"genres":["hip hop","pop rap","conscious hip hop","progressive rap"],"spotifyId":"1NRRN5RWwfuLmQdjshz0L7"},
+  {"source":"wikidata-album","id":"Q853308","title":"The Queen Is Dead","artists":["The Smiths"],"year":1986,"genres":["alternative rock"]},
+  {"source":"wikidata-album","id":"Q1753988","title":"Hatful of Hollow","artists":["The Smiths"],"year":1984,"genres":["alternative rock"],"spotifyId":"1j57Q5ntVi7crpibb0h4sv"},
+  {"source":"wikidata-album","id":"Q779275","title":"Is This It","artists":["The Strokes"],"year":2001,"genres":["alternative rock"],"spotifyId":"2yNaksHgeMQM9Quse463b5"}
+]

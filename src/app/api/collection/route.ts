@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, getValidAccessToken } from "@/lib/session";
 import mockCollection from "@/mocks/collection.json";
+import wikidata from "@/data/wikidata-genre-index.json";
+import publicAlbums from "@/data/public-album-genres.json";
 import { cached } from "@/lib/serverCache";
-import { isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres, readEditionGenres } from "@/lib/collectionFilters";
+import { hasEditionGenres, isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
+import { buildAlbumGenreIndex } from "@/lib/albumGenreIndex";
 import type { AlbumItem } from "@/types/crate";
 import {
   fetchArtistGenresDetailed,
@@ -14,7 +17,7 @@ import {
 const SPOTIFY_MAX_LIMIT = 50;
 const COLLECTION_BASE_TTL_MS = 2 * 60 * 1000;
 const COLLECTION_GENRES_TTL_MS = 10 * 60 * 1000;
-const editionGenres = readEditionGenres(process.env.CDV_MUSICBRAINZ_RELEASE_GENRES);
+const matchPublicGenres = buildAlbumGenreIndex(wikidata.records, publicAlbums, process.env.CDV_MUSICBRAINZ_RELEASE_GENRES);
 
 type GenreResponse = {
   albums: AlbumItem[];
@@ -92,7 +95,7 @@ function parseSpotifyReason(body: string) {
 }
 
 async function fetchAllAlbums(accessToken: string) {
-  const byId = new Map<string, SpotifyAlbum>();
+  const byId = new Map<string, AlbumItem>();
   const seenNext = new Set<string>();
   let offset = 0;
   let hasMore = true;
@@ -128,7 +131,7 @@ async function fetchAllAlbums(accessToken: string) {
     const previousSize = byId.size;
     for (const item of items) {
       const album = normalizeCollectionAlbum(item.album);
-      byId.set(album.id, album as SpotifyAlbum);
+      byId.set(album.id, matchPublicGenres(album));
     }
     hasMore = Boolean(data.next);
     if (hasMore) {
@@ -203,7 +206,7 @@ export async function GET(request: NextRequest) {
       genresKey,
       COLLECTION_GENRES_TTL_MS,
       async () => {
-        const allArtistIds = allAlbums.filter(({ id }) => !editionGenres.get(id)?.genres.length).flatMap((album) =>
+        const allArtistIds = allAlbums.filter((album) => !hasEditionGenres(album)).flatMap((album) =>
           album.artists.map((artist) => artist.id),
         );
 
@@ -214,10 +217,7 @@ export async function GET(request: NextRequest) {
         );
 
         const albums: AlbumItem[] = allAlbums.map((album) => {
-          const edition = editionGenres.get(album.id);
-          if (edition?.genres.length) return { ...album, genres: edition.genres, genreMetadata: {
-            source: "musicbrainz-release", releaseId: edition.releaseId, state: "complete", resolvedArtists: 0, totalArtists: 0,
-          } };
+          if (hasEditionGenres(album)) return album;
           const ids = [...new Set(album.artists.map((artist) => artist.id).filter(Boolean))];
           const resolvedArtists = ids.filter((id) => Object.hasOwn(fetched.byArtist, id)).length;
           return { ...album, genres: normalizeGenres(ids.flatMap((id) => fetched.byArtist[id] ?? [])), genreMetadata: {

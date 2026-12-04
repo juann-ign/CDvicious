@@ -35,7 +35,7 @@ export function CollectionChapter() {
   const genreExplorerTrigger = useRef<HTMLButtonElement>(null);
   const [genreExplorerOpen, setGenreExplorerOpen] = useState(false);
   const { openAlbum } = useAlbumDetailActions();
-  const { albums: cachedAlbums, collectionState, collectionError, collectionRetryAt, genresState, genresError, genresRetryAt, genresResolvedArtists, genresTotalArtists } = useCollectionCache();
+  const { albums: cachedAlbums, collectionState, collectionError, collectionRetryAt, genresState, genresError, genresRetryAt } = useCollectionCache();
   const albums = useMemo(() => cachedAlbums ?? [], [cachedAlbums]);
   const loading = collectionState === "loading" || (collectionState === "idle" && !cachedAlbums && authenticated !== false);
   const loadingGenres = genresState === "loading";
@@ -286,13 +286,18 @@ export function CollectionChapter() {
   const canRetryGenres = genreState === "partial" || genreState === "error" || genreState === "unavailable";
   const offerVerification = authenticated === true && verificationArtists.length > 0;
   const genreNotice = genreState === "loading" ? "Consultando géneros de los artistas…"
-    : genreState === "empty" ? "Sin géneros informados para estos artistas."
-      : genreState === "unavailable" ? "Spotify no informó géneros en las fichas de estos artistas."
-        : genreState === "partial" ? `Géneros parciales · ${genresResolvedArtists} de ${genresTotalArtists} artistas consultados.`
+    : genreState === "empty" ? "Sin géneros informados para estos discos."
+      : genreState === "unavailable" ? "Sin coincidencias en el índice público. Spotify no informó géneros de los artistas."
+        : genreState === "partial" ? "Géneros parciales · El catálogo conserva las coincidencias disponibles."
           : genreState === "error" ? genreError?.message : null;
   const explorerNotice = loading ? "Cargando colección…"
     : collectionError && !albums.length ? collectionError.message
       : genresState === "idle" && albums.length ? "Preparando géneros…" : genreNotice;
+  const albumCoverage = useMemo(() => {
+    const classified = albums.filter((album) => album.genres?.length).length;
+    const sourced = albums.filter(hasEditionGenres).length;
+    return { classified, sourced };
+  }, [albums]);
 
   const filterKey = JSON.stringify([decade, genre, year]);
   const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
@@ -468,7 +473,9 @@ export function CollectionChapter() {
           const origin = genreExplorerTrigger.current;
           if (origin) openAlbum(album, origin);
         }}
-        status={(explorerNotice || canRetryGenres) ? <div className={styles.genreExplorerStatus}>
+        status={(explorerNotice || canRetryGenres || albumCoverage.classified > 0) ? <div className={styles.genreExplorerStatus}>
+          {albumCoverage.classified > 0 && <p>{albumCoverage.classified} de {albums.length} discos con género
+            {!!albumCoverage.sourced && ` · ${albumCoverage.sourced} con fuente del álbum`}.</p>}
           {explorerNotice && <p role="status">{explorerNotice}{(genreError?.status === 401 || collectionError?.status === 401) && <a href="/api/auth/login"> Conectar Spotify</a>}</p>}
           {canRetryGenres && <button type="button" className={styles.retryGenres}
             onClick={handleLoadGenres} disabled={genreWait > 0 || !albums.length}>

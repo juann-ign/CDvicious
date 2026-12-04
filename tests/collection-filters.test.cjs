@@ -13,6 +13,29 @@ function load(path, dependencies = {}, globals = {}) {
 }
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+test("los discos afines priorizan subgéneros compartidos y fuentes del álbum", () => {
+  const { relatedAlbums } = load("src/lib/relatedAlbums.ts", {
+    "./collectionFilters": load("src/lib/collectionFilters.ts"),
+  });
+  const album = (id, genres, source = "demo") => makeAlbum(id, "2000", genres, {
+    genreMetadata: { source, state: "complete" },
+  });
+  const selected = album("selected", ["dream pop", "indie"]);
+  const fallback = album("artist", ["dream-pop"], "spotify-artist");
+  const verified = album("verified", ["dream pop"]);
+  const broad = album("broad", ["indie"]);
+  const family = album("family", ["synth-pop"]);
+  const unrelated = album("unrelated", ["metal"]);
+  const matches = relatedAlbums(selected, [selected, unrelated, family, broad, fallback, verified, verified]);
+  assert.deepEqual(plain(matches.map(({ album, match, genres, artistFallback }) => [album.id, match, genres, artistFallback])), [
+    ["verified", "genre", ["dream pop"], false],
+    ["artist", "genre", ["dream pop"], true],
+    ["broad", "genre", ["indie"], false],
+    ["family", "family", ["pop"], false],
+  ]);
+  assert.equal(relatedAlbums(album("unclassified", []), [verified]).length, 0);
+});
+
 test("enriquecimiento conserva catálogo, orden y edición actuales por ID", async () => {
   const original = [makeAlbum("a", "2024"), makeAlbum("b", "1994")];
   const api = client(async (url) => url.includes("includeGenres=0") ? Response.json(original) : Response.json([
@@ -279,7 +302,11 @@ test("wrapper legacy conserva los géneros obtenidos ante fallo parcial", async 
   assert.deepEqual(plain(await api.fetchArtistGenres("private-token", ["a", "b", "c"])), { a: ["rock"], b: [] });
 });
 
-function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false, editions }) {
+function genreIndex() {
+  return load("src/lib/albumGenreIndex.ts", { "./collectionFilters": load("src/lib/collectionFilters.ts") });
+}
+
+function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = false, editions, wikidata = [], publicAlbums = [] }) {
   class SpotifyApiError extends Error {
     constructor(message, status, reason, retryAfter) { super(message); Object.assign(this, { status, reason, retryAfter }); }
   }
@@ -289,12 +316,57 @@ function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = fal
     "next/server": { NextResponse: { json: (data, options) => Response.json(data, options) } },
     "@/lib/session": { getSession: async () => ({ accessToken: "private-token" }) },
     "@/mocks/collection.json": { default: require("../src/mocks/collection.json") },
+    "@/data/wikidata-genre-index.json": { default: { records: wikidata } },
+    "@/data/public-album-genres.json": { default: publicAlbums },
+    "@/lib/albumGenreIndex": genreIndex(),
     "@/lib/collectionFilters": load("src/lib/collectionFilters.ts"),
     "@/lib/serverCache": { cached: async (key, _ttl, loader) => { if (expireBase && key.startsWith("collection:base:")) return loader(); if (cache.has(key)) return cache.get(key); const result = await loader(); cache.set(key, result); return result; } },
     "@/lib/spotify": { SpotifyApiError, fetchSpotifyWebApi: fetchAlbums, fetchArtistGenresDetailed: detailed },
   }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: mock ? "1" : "0", CDV_MUSICBRAINZ_RELEASE_GENRES: editions } } });
 }
 const collectionRequest = (genres) => ({ nextUrl: new URL(`http://local/api/collection?includeGenres=${genres ? "1" : "0"}`) });
+
+test("el índice local aporta evidencia antes de Spotify y la conserva si falla el enriquecimiento", async () => {
+  const sticky = makeAlbum("C".repeat(22), "1971-04-23", [], {
+    name: "Sticky Fingers (Remastered)", artists: [{ id: "rs", name: "The Rolling Stones" }],
+  });
+  const exact = makeAlbum("E".repeat(22), "2024");
+  const unrelated = makeAlbum("D".repeat(22), "2021");
+  let artistRequests = 0;
+  const api = collectionRoute({
+    publicAlbums: [{ source: "wikidata-album", id: "Q218901", title: "Sticky Fingers", artists: ["The Rolling Stones"], year: 1971, genres: ["Blues Rock"] }],
+    wikidata: [[exact.id, "Q2000", ["jazz fusion"]]],
+    fetchAlbums: async () => Response.json({ items: [sticky, exact, unrelated].map(album => ({ album })), next: null }),
+    detailed: async (_token, ids) => {
+      artistRequests++;
+      assert.deepEqual(plain(ids), [unrelated.artists[0].id]);
+      return { requestedArtistIds: ids, byArtist: {}, unresolvedArtistIds: ids, error: { status: 403 } };
+    },
+  });
+  const first = await api.GET(collectionRequest(false));
+  assert.equal(artistRequests, 0);
+  const base = await first.json();
+  assert.deepEqual(base.map(({ genres }) => genres), [["blues rock"], ["jazz fusion"], []]);
+  const enriched = await api.GET(collectionRequest(true));
+  assert.equal(enriched.headers.get("X-CDV-Genres-State"), "partial");
+  assert.deepEqual((await enriched.json()).slice(0, 2), base.slice(0, 2));
+});
+
+test("el matcher rechaza colisiones de ID, títulos homónimos y ediciones distintas", () => {
+  const { buildAlbumGenreIndex } = genreIndex();
+  const sample = { source: "wikidata-album", id: "Q1000", title: "Álbum de prueba", artists: ["Nombre A"], year: 2001, genres: ["Rock"] };
+  const id = "X".repeat(22);
+  const match = buildAlbumGenreIndex([[id, "Q1000", ["rock"]], [id, "Q1001", ["jazz"]]], [sample]);
+  const base = makeAlbum(id, "2001", [], { name: "Album de prueba", artists: [{ id: "a", name: "Nombre A" }] });
+  assert.equal(match(base), base);
+  const alternate = { ...base, id: "V".repeat(22) };
+  assert.deepEqual(plain(match(alternate).genres), ["rock"]);
+  for (const item of [
+    { ...alternate, release_date: "2010" },
+    { ...alternate, name: "Álbum de prueba (Deluxe edition)" },
+    { ...alternate, artists: [{ id: "other", name: "Otro artista" }] },
+  ]) assert.equal(match(item), item);
+});
 
 test("evidencia exacta de edición prevalece, un vínculo ambiguo vuelve al artista", async () => {
   const linked = "A".repeat(22);
