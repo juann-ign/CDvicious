@@ -304,23 +304,38 @@ export function CollectionChapter() {
   const genreLabel = unclassified ? "Sin clasificar" : genre;
   const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
   const { totalPages, start, last, page: safePage } = collectionRailBounds(filtered.length, layout.rows, layout.columns, column);
-  const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist, resetKey);
+  const indexById = useMemo(() => new Map(filtered.map(({ id }, index) => [id, index])), [filtered]);
+  const renderedAlbums = [];
+  if (layout.rows && layout.columns) {
+    const overscan = layout.columns * layout.rows * 2;
+    const from = Math.max(0, start * layout.rows - overscan);
+    const through = Math.min(filtered.length, (start + layout.columns) * layout.rows + overscan);
+    const pinned = anchorIdRef.current ? indexById.get(anchorIdRef.current) : undefined;
+    // Keep the selected case mounted for flight geometry and focus restoration.
+    if (pinned !== undefined && pinned < from) renderedAlbums.push(pinned);
+    for (let index = from; index < through; index++) renderedAlbums.push(index);
+    if (pinned !== undefined && pinned >= through) renderedAlbums.push(pinned);
+  }
+  const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist && !genreExplorerOpen, resetKey);
+  const stopGrabAnimation = grab.stopAnimation;
   const scrollToColumn = useCallback((target: number, smooth = false) => {
     const node = gridRef.current;
     if (!node || !stride) return;
+    stopGrabAnimation();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     node.scrollTo({ left: target * stride, behavior: smooth && !reduced ? "smooth" : "instant" });
     if (!smooth || reduced) setColumn(Math.round(node.scrollLeft / stride));
-  }, [stride]);
+  }, [stride, stopGrabAnimation]);
 
   useLayoutEffect(() => {
     if (exploringArtist) return;
+    stopGrabAnimation();
     const target = returnPending.current && savedPage.current.filters === filterKey ? savedPage.current.column : 0;
     if (gridRef.current) gridRef.current.scrollLeft = target * (strideRef.current || 0);
     columnRef.current = target;
     setColumn(target);
     if (returnPending.current) { returnPending.current = false; gridHeading.current?.focus({ preventScroll: true }); }
-  }, [resetKey, filterKey, exploringArtist]);
+  }, [resetKey, filterKey, exploringArtist, stopGrabAnimation]);
 
   useLayoutEffect(() => {
     if (exploringArtist || !pageSize) return;
@@ -498,7 +513,7 @@ export function CollectionChapter() {
           onClick={() => { clearFilters(); if (view.kind === "grid") changeQuery(""); }}>Limpiar filtros</button>}
       </div>}
 
-      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize}
+      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize} data-filtered-count={filtered.length}
         data-lenis-prevent-touch data-lenis-prevent={grab.dragging ? true : undefined} data-grabbing={grab.dragging} {...grab.handlers}
         onKeyDownCapture={grab.onKeyDownCapture}
         onScroll={(event) => {
@@ -511,8 +526,8 @@ export function CollectionChapter() {
         const card = (event.target as HTMLElement).closest<HTMLElement>("[data-collection-album-id]");
         if (!card) return;
         anchorIdRef.current = card.dataset.collectionAlbumId ?? null;
-        const index = filtered.findIndex((album) => album.id === anchorIdRef.current);
-        if (index >= 0) leadingAlbum.current = index;
+        const index = anchorIdRef.current ? indexById.get(anchorIdRef.current) : undefined;
+        if (index !== undefined) leadingAlbum.current = index;
       }}>
         {collectionState === "error" && !searchingCatalog && !pickedAlbum ? (
           <div className={styles.emptyState} role="alert"><div>{collectionError?.message}<div className={styles.recoveryActions}><button type="button" onClick={() => { setNow(Date.now()); void loadCollection(authenticated)?.catch(() => undefined); }} disabled={collectionWait > 0}>Reintentar colección</button>{collectionError?.status === 401 && <a href="/api/auth/login">Conectar Spotify</a>}</div>{collectionWait > 0 && <p>Reintento disponible en {collectionWait} s.</p>}</div></div>
@@ -531,12 +546,14 @@ export function CollectionChapter() {
         ) : filtered.length === 0 ? (
           <div className={styles.emptyState} role="status">{searchingCatalog || gridAlbums.length ? "Sin resultados para estos filtros" : "Colección vacía"}</div>
         ) : (
-          <div className={styles.grid}>
-            {filtered.map((album, index) => {
+          <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${Math.ceil(filtered.length / layout.rows)}, var(--collection-case-width))` }}>
+            {renderedAlbums.map((index) => {
+              const album = filtered[index];
               const slot = Math.floor(index / layout.rows);
               const outside = slot < start || slot >= start + layout.columns;
               return <JewelCaseFront key={album.id} album={album} presentation="collection"
                 activation="double" tabIndex={outside ? -1 : 0}
+                style={{ gridColumn: slot + 1, gridRow: index % layout.rows + 1 }}
                 onSelect={(origin) => { if (grab.canOpen()) handleSelect(album, origin); }} />;
             })}
           </div>

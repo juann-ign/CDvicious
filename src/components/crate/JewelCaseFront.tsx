@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { AlbumItem } from "@/types/crate";
 import styles from "./JewelCaseFront.module.css";
 import material from "./JewelCaseMaterial.module.css";
@@ -11,6 +12,7 @@ interface JewelCaseFrontProps {
   onSelect: (originEl: HTMLElement) => void;
   activation?: "single" | "double";
   tabIndex?: number;
+  style?: CSSProperties;
   presentation?: "default" | "collection";
 }
 
@@ -20,6 +22,7 @@ export function JewelCaseFront({
   presentation = "default",
   activation = "single",
   tabIndex,
+  style,
 }: JewelCaseFrontProps) {
   const year = collectionYear(album.release_date);
   const edition = year === "unknown" ? "Sin fecha" : year;
@@ -32,6 +35,7 @@ export function JewelCaseFront({
       type="button"
       className={`${styles.case} ${material.finish}${presentation === "collection" ? ` ${styles.collectionCase}` : ""}`}
       tabIndex={tabIndex}
+      style={style}
       draggable={false}
       onDragStart={(e) => e.preventDefault()}
       onClick={(e) => {

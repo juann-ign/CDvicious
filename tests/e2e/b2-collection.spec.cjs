@@ -141,7 +141,7 @@ test("décadas y géneros son globales; búsqueda, década y género se combinan
   await expectGenreAvailable(page, "krautrock", "rock");
   await collection(page).getByRole("button", { name: "Limpiar filtros", exact: true }).click();
   await expect(catalogSearch(page)).toHaveValue("");
-  await expect(cards(page)).toHaveCount(albums.length);
+  await expect(collection(page).locator("[data-filtered-count]")).toHaveAttribute("data-filtered-count", String(albums.length));
   await expect(collection(page)).toContainText(`Página 1 de ${pages}`);
   await expect(collection(page).locator("header [role=status]")).toHaveCount(0);
   await expectCollectionGenre(page, "all");
