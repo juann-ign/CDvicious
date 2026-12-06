@@ -102,6 +102,7 @@ async function playCollectionAlbum(page, album, firstTrack) {
   await collection(page).getByRole("button", { name: `${album.artist} — ${album.name}`, exact: true }).dblclick();
   const dialog = page.getByTestId("album-detail-page");
   await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Abrir caja", exact: true }).click();
   await expect(dialog).toContainText(firstTrack.name);
   await expect.poll(() => http.findLast((row) => new URL(row.url).pathname === `/api/album/${album.id}/tracks`)?.body?.tracks?.length).toBe(10);
   const list = http.findLast((row) => new URL(row.url).pathname === `/api/album/${album.id}/tracks`).body.tracks;
