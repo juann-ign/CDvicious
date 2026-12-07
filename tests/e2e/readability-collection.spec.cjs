@@ -77,7 +77,7 @@ test("Colección normal: búsqueda sin tildes, cuatro filtros y chips removibles
 });
 
 test("volver de una ficha conserva búsqueda, filtros, página y foco en el mismo ID", async ({ page }) => {
-  const albums = Array.from({ length: 40 }, (_, index) => makeAlbum(`readable-${index}`, "1994", ["rock"], { name: `Órbita ${String(index + 1).padStart(2, "0")}`, artists: [{ id: "vertice-fixture", name: "Vértice Magnético" }], images: [{ url: "/images/mock-albums/01.png", width: 600, height: 600 }] }));
+  const albums = Array.from({ length: 40 }, (_, index) => makeAlbum(`readable-${index}`, "1994", ["rock"], { name: `Órbita ${String(index + 1).padStart(2, "0")}`, artists: [{ id: "vertice-fixture", name: "Vértice Magnético" }], images: [{ url: "/images/mock-albums/01.webp", width: 600, height: 600 }] }));
   await page.route("**/api/collection?*", (route) => {
     const enriched = new URL(route.request().url()).searchParams.get("includeGenres") === "1";
     return route.fulfill({ json: albums.map((album) => ({ ...album, genres: enriched ? album.genres : [], genreMetadata: enriched ? coverage("complete", 1, 1) : undefined })), headers: { "X-CDV-Genres-State": enriched ? "complete" : "not-requested", "X-CDV-Genres-Resolved-Artists": enriched ? "1" : "0", "X-CDV-Genres-Total-Artists": "1" } });
