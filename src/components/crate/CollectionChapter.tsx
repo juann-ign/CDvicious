@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useArtistCatalog } from "@/hooks/useArtistCatalog";
 import { useArtistGenres } from "@/hooks/useArtistGenres";
@@ -12,7 +13,6 @@ import {
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
 import { JewelCaseFront } from "./JewelCaseFront";
 import { useCatalogNavigation } from "./CatalogNavigation";
-import { ArtistDiscography3D } from "./ArtistDiscography3D";
 import { GenreVerification, type VerifiedGenre } from "./GenreVerification";
 import { CollectionGenreExplorer } from "./CollectionGenreExplorer";
 import type { AlbumItem } from "@/types/crate";
@@ -23,6 +23,11 @@ import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
 import { exactAlbumSearch, normalizeSearchText } from "@/lib/searchText";
+
+const ArtistDiscography3D = dynamic(
+  () => import("./ArtistDiscography3D").then((module) => module.ArtistDiscography3D),
+  { ssr: false, loading: () => <p className={styles.artistNotice} role="status">Cargando visor de discos…</p> },
+);
 
 export function CollectionChapter() {
   const { authenticated, query, view, search, changeQuery, finishOpeningAlbum } = useCatalogNavigation();
