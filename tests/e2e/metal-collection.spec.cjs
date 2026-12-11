@@ -41,13 +41,15 @@ test('metal: resting controls meet contrast and keyboard focus stays visible; al
  }
 });
 test('metal: slow enrichment renders albums, preserves active filters and ignores older catalog membership',async({page})=>{
- const albums=[makeAlbum('a','1994',[],{name:'Álbum A'}),makeAlbum('b','2024',[],{name:'Álbum B'})];let release;let entered;
+ const albums=[makeAlbum('a','1994',[],{name:'Órbita roja'}),makeAlbum('b','2024',[],{name:'Álbum B'})];let release;let entered;
  const started=new Promise(r=>entered=r);const gate=new Promise(r=>release=r);
  await page.route('**/api/collection?*',async r=>{if(r.request().url().includes('includeGenres=0'))return r.fulfill({json:albums,headers:{'X-CDV-Genres-State':'not-requested'}});entered();await gate;return r.fulfill({json:[{...albums[0],release_date:'1970',genres:['rock'],genreMetadata:coverage('complete',1,1)},makeAlbum('old','1970',['ambient'])],headers:{'X-CDV-Genres-State':'complete'}});});
  await open(page);await started;await expect(cards(page)).toHaveCount(2);
  await genreTrigger(page).click();await expect(collection(page)).toContainText('Consultando géneros');await page.keyboard.press("Escape");
- await query(page).fill('album a');await query(page).press('Escape');await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');release();
- await expectGenre(page, 'rock');await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).toContainText('1994');await expect(query(page)).toHaveValue('album a');
+ await query(page).fill('orbita roja');
+ await expect(cards(page)).toHaveCount(1);
+ await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');release();
+ await expectGenre(page, 'rock');await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).toContainText('1994');await expect(query(page)).toHaveValue('orbita roja');
  await genreTrigger(page).click();await expect(collection(page)).toContainText('Géneros parciales');
  await expect(genreOption(page, 'electronic')).toHaveCount(0);
 });
