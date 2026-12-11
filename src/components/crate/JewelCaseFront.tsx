@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import type { CSSProperties } from "react";
+import { memo } from "react";
 import type { AlbumItem } from "@/types/crate";
 import styles from "./JewelCaseFront.module.css";
 import material from "./JewelCaseMaterial.module.css";
@@ -9,21 +9,29 @@ import { collectionYear } from "@/lib/collectionFilters";
 
 interface JewelCaseFrontProps {
   album: AlbumItem;
-  onSelect: (originEl: HTMLElement) => void;
+  onSelect: (originEl: HTMLElement, album: AlbumItem) => void;
   activation?: "single" | "double";
   tabIndex?: number;
-  style?: CSSProperties;
+  gridColumn?: number;
+  gridRow?: number;
   presentation?: "default" | "collection";
 }
 
-export function JewelCaseFront({
+export const JewelCaseFront = memo(function JewelCaseFront({
   album,
   onSelect,
   presentation = "default",
   activation = "single",
   tabIndex,
-  style,
+  gridColumn,
+  gridRow,
 }: JewelCaseFrontProps) {
+  const artwork = presentation === "collection"
+    ? album.images.reduce((best, image) => {
+      if (!image.width || image.width < 300) return best;
+      return !best?.width || best.width < 300 || image.width < best.width ? image : best;
+    }, album.images[0])
+    : album.images[0];
   const year = collectionYear(album.release_date);
   const edition = year === "unknown" ? "Sin fecha" : year;
   const artist = album.artists.map((item) => item.name).join(", ");
@@ -35,23 +43,23 @@ export function JewelCaseFront({
       type="button"
       className={`${styles.case} ${material.finish}${presentation === "collection" ? ` ${styles.collectionCase}` : ""}`}
       tabIndex={tabIndex}
-      style={style}
+      style={{ gridColumn, gridRow }}
       draggable={false}
       onDragStart={(e) => e.preventDefault()}
       onClick={(e) => {
         if (activation === "single" || e.detail === 0 || (e.nativeEvent as PointerEvent).pointerType === "touch") {
-          onSelect(e.currentTarget);
+          onSelect(e.currentTarget, album);
         }
       }}
-      onDoubleClick={activation === "double" ? (e) => onSelect(e.currentTarget) : undefined}
+      onDoubleClick={activation === "double" ? (e) => onSelect(e.currentTarget, album) : undefined}
       aria-label={`${artist} — ${album.name}`}
       aria-description={presentation === "collection" ? [edition, genres].filter(Boolean).join(". ") : undefined}
       data-collection-album-id={presentation === "collection" ? album.id : undefined}
     >
       <span className={`${styles.caseFace} ${material.face}`} data-jewel-material="shared">
         <span className={styles.cover}>
-          {album.images[0]?.url && (
-            <Image src={album.images[0].url} alt="" fill sizes="140px" unoptimized className={styles.art} />
+          {artwork?.url && (
+            <Image src={artwork.url} alt="" fill sizes="140px" unoptimized className={styles.art} />
           )}
           <span className={material.bookletMold} data-jewel-detail="booklet-mold" aria-hidden="true" />
         </span>
@@ -70,4 +78,4 @@ export function JewelCaseFront({
       </span>}
     </button>
   );
-}
+});

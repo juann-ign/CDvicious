@@ -1,5 +1,5 @@
 import type { AlbumItem } from "@/types/crate";
-import { matchesSearchText, normalizeSearchText } from "./searchText";
+import { createSearchMatcher, normalizeSearchText } from "./searchText";
 
 export type CollectionFilterOption = { id: string; label: string; count: number };
 export type GenreGroup = { id: string; albums: AlbumItem[]; subgenres: GenreGroup[] };
@@ -253,8 +253,9 @@ export function collectionYears(albums: readonly AlbumItem[], decade = "all"): C
 }
 
 export function filterCollection<T extends AlbumItem>(albums: readonly T[], query: string, decade: string, genre: string, year = "all"): T[] {
-  const normalizedGenre = normalizeGenres([genre])[0];
-  return albums.filter((album) => matchesSearchText(query, album.name, ...album.artists.map((artist) => artist.name))
+  const matches = query.trim() ? createSearchMatcher(query) : null;
+  const normalizedGenre = genre === "all" || genre === UNCLASSIFIED_GENRE ? genre : normalizeGenres([genre])[0];
+  return albums.filter((album) => (!matches || matches(album.name, ...album.artists.map((artist) => artist.name)))
     && (decade === "all" || collectionDecade(album.release_date) === decade)
     && (year === "all" || collectionYear(album.release_date) === year)
     && (genre === "all" || (genre === UNCLASSIFIED_GENRE

@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+const colors = new Map<string, string>();
+const COLOR_CACHE_LIMIT = 32;
+
 export function useDominantColor(imageUrl: string | undefined) {
   const [color, setColor] = useState<string | null>(null);
 
@@ -10,11 +13,17 @@ export function useDominantColor(imageUrl: string | undefined) {
       setColor(null);
       return;
     }
+    const cached = colors.get(imageUrl);
+    if (cached) {
+      colors.delete(imageUrl);
+      colors.set(imageUrl, cached);
+      setColor(cached);
+      return;
+    }
 
     let cancelled = false;
     const img = new window.Image();
     img.crossOrigin = "anonymous";
-    img.src = imageUrl;
 
     img.onload = () => {
       if (cancelled) return;
@@ -40,17 +49,24 @@ export function useDominantColor(imageUrl: string | undefined) {
           b += data[i + 2];
           count++;
         }
-        setColor(
-          `rgb(${Math.round(r / count)}, ${Math.round(g / count)}, ${Math.round(b / count)})`,
-        );
+        const sampled = `rgb(${Math.round(r / count)}, ${Math.round(g / count)}, ${Math.round(b / count)})`;
+        colors.set(imageUrl, sampled);
+        if (colors.size > COLOR_CACHE_LIMIT) {
+          const oldest = colors.keys().next().value;
+          if (oldest !== undefined) colors.delete(oldest);
+        }
+        setColor(sampled);
       } catch {
         setColor(null);
       }
     };
-    img.onerror = () => setColor(null);
+    img.onerror = () => { if (!cancelled) setColor(null); };
+    img.src = imageUrl;
 
     return () => {
       cancelled = true;
+      img.onload = null;
+      img.onerror = null;
     };
   }, [imageUrl]);
 

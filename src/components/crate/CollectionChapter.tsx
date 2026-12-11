@@ -205,14 +205,15 @@ export function CollectionChapter() {
   // Metadata enrichment never blocks the album grid or depends on a button.
   // The shared cache deduplicates requests and rejects stale auth generations.
   useEffect(() => {
-    if (authenticated === true && cachedAlbums && genresState === "idle") {
+    if (isActiveChapter && authenticated === true && cachedAlbums && genresState === "idle") {
       void loadCollectionGenres(authenticated)?.catch(() => undefined);
     }
-  }, [authenticated, cachedAlbums, genresState]);
+  }, [authenticated, cachedAlbums, genresState, isActiveChapter]);
 
   const pickedGenres = useMemo(() => normalizeGenres([...(artist?.genres ?? []), ...artistGenres.genres]),
     [artist?.genres, artistGenres.genres]);
   const artistAlbums = useMemo(() => {
+    if (artistCatalog.items.length === 0) return [];
     const saved = new Map(albums.map((album) => [album.id, album]));
     return [...artistCatalog.items].sort(compareArtistEditions).map((album) => {
       const stored = saved.get(album.id);
@@ -270,7 +271,10 @@ export function CollectionChapter() {
       const title = normalizeSearchText(album.name);
       return title === localTerm ? 3 : title.startsWith(localTerm) ? 2 : title.includes(localTerm) ? 1 : 0;
     };
-    return filterCollection(textMatches, localTerm, "all", "all").sort((a, b) => weight(b) - weight(a));
+    return filterCollection(textMatches, localTerm, "all", "all")
+      .map((album) => ({ album, weight: weight(album) }))
+      .sort((a, b) => b.weight - a.weight)
+      .map(({ album }) => album);
   }, [localActive, localTerm, textMatches]);
   const filtered = useMemo(() => filterCollection(savedMatches, "", decade, verificationActive ? "all" : genre, year)
     .filter((album) => genreFilter(album)), [savedMatches, decade, genre, year, verificationActive, genreFilter]);
@@ -278,18 +282,24 @@ export function CollectionChapter() {
     .filter((album) => genreFilter(album, artist?.id)), [artist?.id, artistAlbums, decade, genre, year, verificationActive, genreFilter]);
   const verificationArtists = useMemo(() => {
     if (artist) return [artist];
+    if (!genrePanelOpen) return [];
     const found = new Map<string, Pick<ArtistItem, "id" | "name">>();
     for (const album of filterCollection(textMatches, "", decade, "all", year)) {
       for (const artist of album.artists) if (!found.has(artist.id)) found.set(artist.id, artist);
     }
     return [...found.values()];
-  }, [artist, decade, textMatches, year]);
-  const checkedForContext = verificationActive ? verificationArtists.filter(({ id }) => verificationActive.checkedArtistIds.includes(id)).length : 0;
+  }, [artist, decade, genrePanelOpen, textMatches, year]);
+  const checkedForContext = useMemo(() => {
+    if (!verificationActive) return 0;
+    const checkedIds = new Set(verificationActive.checkedArtistIds);
+    return verificationArtists.filter(({ id }) => checkedIds.has(id)).length;
+  }, [verificationActive, verificationArtists]);
   const genreState = artist ? artistGenres.state : genresState;
   const genreError = artist ? artistGenres.error : genresError;
   const genreWait = artist ? artistGenres.waitSeconds : genresWait;
   const canRetryGenres = genreState === "partial" || genreState === "error" || genreState === "unavailable";
-  const offerVerification = authenticated === true && verificationArtists.length > 0;
+  const offerVerification = authenticated === true && (Boolean(artist) ||
+    (genrePanelOpen ? verificationArtists.length > 0 : textMatches.length > 0));
   const genreNotice = genreState === "loading" ? "Consultando géneros de los artistas…"
     : genreState === "empty" ? "Sin géneros informados para estos discos."
       : genreState === "unavailable" ? "Sin coincidencias en el índice público. Spotify no informó géneros de los artistas."
@@ -360,6 +370,10 @@ export function CollectionChapter() {
     anchorIdRef.current = album.id;
     openAlbum(album, origin);
   }, [openAlbum]);
+  const { canOpen } = grab;
+  const selectCard = useCallback((origin: HTMLElement, album: AlbumItem) => {
+    if (canOpen()) handleSelect(album, origin);
+  }, [canOpen, handleSelect]);
 
   const clearFilters = useCallback(() => { setDecade("all"); setGenre("all"); setYear("all"); }, []);
   useEffect(() => {
@@ -558,8 +572,8 @@ export function CollectionChapter() {
               const outside = slot < start || slot >= start + layout.columns;
               return <JewelCaseFront key={album.id} album={album} presentation="collection"
                 activation="double" tabIndex={outside ? -1 : 0}
-                style={{ gridColumn: slot + 1, gridRow: index % layout.rows + 1 }}
-                onSelect={(origin) => { if (grab.canOpen()) handleSelect(album, origin); }} />;
+                gridColumn={slot + 1} gridRow={index % layout.rows + 1}
+                onSelect={selectCard} />;
             })}
           </div>
         )}

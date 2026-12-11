@@ -12,6 +12,7 @@ export function useCollectionGrab(
   const animation = useRef<number | null>(null);
   const suppress = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const canOpen = useCallback(() => !suppress.current && !pointer.current?.dragged, []);
 
   const stopAnimation = useCallback(() => {
     if (animation.current !== null) cancelAnimationFrame(animation.current);
@@ -78,7 +79,7 @@ export function useCollectionGrab(
     onKeyDownCapture: (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') suppress.current = false;
     },
-    canOpen: () => !suppress.current && !pointer.current?.dragged,
+    canOpen,
     handlers: {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (!enabled || !event.isPrimary || event.button !== 0) return;
