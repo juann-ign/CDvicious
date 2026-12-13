@@ -419,8 +419,7 @@ export function CollectionChapter() {
       <div className={styles.controls} data-discography={exploringArtist}>
       {artist ? <header className={styles.discographyHeader}>
         <button type="button" className={styles.pageButton} onClick={returnToCollection}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m7 3-5 5 5 5M2 8h12"/></svg> Volver a Colección</button>
-        <h2 className={styles.discographyTitle}>Discografía</h2>
-        <p>{artist.name}</p>
+        <h2 className={styles.discographyTitle} title={artist.name}>{artist.name}</h2>
       </header> : <div className={styles.collectionHeading}>
         <h2 ref={gridHeading} tabIndex={-1} className={localActive ? styles.srOnly : styles.title}>
           {localActive ? "Tu colección" : "Resultados"}

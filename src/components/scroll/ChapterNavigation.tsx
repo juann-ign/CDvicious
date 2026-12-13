@@ -26,11 +26,18 @@ export function ChapterNavigation() {
     if (closeAlbum(false)) requestAnimationFrame(() => scrollToChapter(index));
     else scrollToChapter(index);
   };
+  const selectChapter = (index: number) => {
+    if (index === 3 && activeChapterIndex === 3 && catalog.view.kind === "artist") catalog.changeQuery("");
+    if (index !== 3 && catalog.view.kind === "album") catalog.finishOpeningAlbum(catalog.view.album.id);
+    navigate(index);
+  };
 
   return (
     <header className={styles.shellHeader} data-shell-header>
       <div className={styles.leading}>
-        <div className={styles.brand}>CD<span>vicious</span></div>
+        <button type="button" className={styles.brand} aria-label="CDvicious, volver al Deck" onClick={() => selectChapter(0)}>
+          CD<span>vicious</span>
+        </button>
         <NavCatalogSearch query={catalog.query} search={catalog.search} authenticated={catalog.authenticated}
           onQueryChange={catalog.changeQuery}
           onSubmit={() => { catalog.showGrid(); navigate(3); }}
@@ -48,11 +55,7 @@ export function ChapterNavigation() {
               type="button"
               aria-label={`Ir al capítulo ${chapter.label}`}
               aria-current={active ? "location" : undefined}
-              onClick={() => {
-                if (index === 3 && active && catalog.view.kind === "artist") catalog.changeQuery("");
-                if (index !== 3 && catalog.view.kind === "album") catalog.finishOpeningAlbum(catalog.view.album.id);
-                navigate(index);
-              }}
+              onClick={() => selectChapter(index)}
             >
               <span
                 className={styles.indicator}
