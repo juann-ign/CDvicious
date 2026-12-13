@@ -12,6 +12,55 @@ async function open(page) {
   await expect(cards(page).first()).toBeVisible();
 }
 
+test("collection cards keep two ellipsized lines and clear space above and below complete rows", async ({ page, request }, testInfo) => {
+  const response = await request.get("/api/collection?includeGenres=0");
+  const demo = await response.json();
+  const records = Array.from({ length: 100 }, (_, index) => ({
+    ...demo[index % demo.length],
+    id: `spacing-${index}`,
+    name: "El disco con un nombre deliberadamente largo",
+    artists: [{ id: "artist-spacing", name: "Una banda con un nombre deliberadamente largo" }],
+    release_date: "1994",
+    genres: ["rock"],
+  }));
+  await page.route("**/api/collection?*", route => route.fulfill({ json: records }));
+  await open(page);
+  const frame = collection(page).locator("[data-page-size]");
+  const next = collection(page).getByRole("button", { name: "Siguiente", exact: true });
+  await expect(next).toBeVisible();
+
+  for (const [width, height, rows] of [[1280, 720, 3], [1440, 900, 4], [1920, 1080, 4]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => frame.evaluate(node => getComputedStyle(node).getPropertyValue("--collection-rows").trim())).toBe(String(rows));
+    const geometry = await frame.evaluate(node => {
+      const frameBox = node.getBoundingClientRect();
+      const visible = [...node.querySelectorAll('[data-collection-album-id][tabindex="0"]')];
+      const boxes = visible.map(card => card.getBoundingClientRect());
+      const filters = node.parentElement.querySelector('[data-discography="false"]').getBoundingClientRect();
+      const next = node.nextElementSibling.querySelector("button").getBoundingClientRect();
+      const lines = [...visible[0].querySelectorAll("[class*='details'] > *")];
+      return {
+        top: Math.min(...boxes.map(box => box.top)) - filters.bottom,
+        bottom: next.top - Math.max(...boxes.map(box => box.bottom)),
+        inside: boxes.every(box => box.top >= frameBox.top && box.bottom <= frameBox.bottom + 1),
+        lines: lines.map(line => ({
+          text: line.textContent,
+          ellipsis: getComputedStyle(line).textOverflow === "ellipsis" &&
+            getComputedStyle(line).whiteSpace === "nowrap" && line.scrollWidth > line.clientWidth,
+        })),
+      };
+    });
+    expect(geometry.top).toBeGreaterThanOrEqual(18);
+    expect(geometry.bottom).toBeGreaterThanOrEqual(12);
+    expect(geometry.inside).toBe(true);
+    expect(geometry.lines).toEqual([
+      { text: records[0].name, ellipsis: true },
+      { text: records[0].artists[0].name, ellipsis: true },
+    ]);
+    await page.screenshot({ path: testInfo.outputPath(`coleccion-${width}x${height}.png`) });
+  }
+});
+
 test('metal: resting controls meet contrast and keyboard focus stays visible; album page uses metal around acrylic',async({page},testInfo)=>{
  await open(page);
  const contrasts=await page.locator('[aria-label="Navegación por capítulos"] button, [class*="profileTrigger"] [class*="username"]').evaluateAll(nodes=>{
@@ -49,7 +98,7 @@ test('metal: slow enrichment renders albums, preserves active filters and ignore
  await query(page).fill('orbita roja');
  await expect(cards(page)).toHaveCount(1);
  await collection(page).getByRole('combobox',{name:'Filtrar por década',exact:true}).selectOption('1990s');release();
- await expectGenre(page, 'rock');await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).toContainText('1994');await expect(query(page)).toHaveValue('orbita roja');
+ await expectGenre(page, 'rock');await expect(cards(page)).toHaveCount(1);await expect(cards(page)).toHaveAttribute('data-collection-album-id','a');await expect(cards(page)).not.toContainText('1994');await expect(query(page)).toHaveValue('orbita roja');
  await genreTrigger(page).click();await expect(collection(page)).toContainText('Géneros parciales');
  await expect(genreOption(page, 'electronic')).toHaveCount(0);
 });

@@ -5,7 +5,6 @@ import { memo } from "react";
 import type { AlbumItem } from "@/types/crate";
 import styles from "./JewelCaseFront.module.css";
 import material from "./JewelCaseMaterial.module.css";
-import { collectionYear } from "@/lib/collectionFilters";
 
 interface JewelCaseFrontProps {
   album: AlbumItem;
@@ -32,12 +31,7 @@ export const JewelCaseFront = memo(function JewelCaseFront({
       return !best?.width || best.width < 300 || image.width < best.width ? image : best;
     }, album.images[0])
     : album.images[0];
-  const year = collectionYear(album.release_date);
-  const edition = year === "unknown" ? "Sin fecha" : year;
   const artist = album.artists.map((item) => item.name).join(", ");
-  const primaryGenre = album.genres?.[0];
-  const artistGenres = album.genreMetadata?.source === "spotify-artist";
-  const genres = primaryGenre ? `${artistGenres ? "Géneros del artista" : "Géneros"} · ${album.genres?.join(", ")}` : undefined;
   return (
     <button
       type="button"
@@ -53,7 +47,6 @@ export const JewelCaseFront = memo(function JewelCaseFront({
       }}
       onDoubleClick={activation === "double" ? (e) => onSelect(e.currentTarget, album) : undefined}
       aria-label={`${artist} — ${album.name}`}
-      aria-description={presentation === "collection" ? [edition, genres].filter(Boolean).join(". ") : undefined}
       data-collection-album-id={presentation === "collection" ? album.id : undefined}
     >
       <span className={`${styles.caseFace} ${material.face}`} data-jewel-material="shared">
@@ -68,13 +61,7 @@ export const JewelCaseFront = memo(function JewelCaseFront({
       </span>
       {presentation === "collection" && <span className={styles.details}>
         <strong title={album.name}>{album.name}</strong>
-        <span className={styles.edition} title={artist ? `${artist} · ${edition}` : edition}>
-          {artist && <><span className={styles.ellipsis}>{artist}</span><span className={styles.fixed} aria-hidden="true">·</span></>}
-          <span className={`${styles.year} ${styles.fixed}`}>{edition}</span>
-        </span>
-        <small className={styles.genre} title={genres}>
-          {primaryGenre && <><span className={styles.ellipsis}>{primaryGenre}</span>{artistGenres && <span className={styles.fixed}>(artista)</span>}</>}
-        </small>
+        <span className={styles.artist} title={artist || undefined}>{artist}</span>
       </span>}
     </button>
   );
