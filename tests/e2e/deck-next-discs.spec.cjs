@@ -3,7 +3,7 @@ const { openRail } = require("./support/b2-harness.cjs");
 
 test.use({ launchOptions: { args: ["--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle"] } });
 
-const toggle = (page) => page.getByRole("button", { name: "Next listen", exact: true });
+const toggle = (page) => page.getByRole("button", { name: "En sintonía", exact: true });
 const overlay = (page) => page.locator("[data-rail-overlay]");
 const shelf = (page) => page.locator("[data-next-listen-panel]");
 const hardware = (page) => page.locator("[data-physical-deck]");
@@ -42,8 +42,9 @@ async function openListeningView(page, chapter) {
 
 async function expectAligned(page) {
   const g = await geometry(page);
-  expect(Math.abs(g.left - g.shelfLeft)).toBeLessThan(2);
-  expect(Math.abs(g.right - g.shelfRight)).toBeLessThan(2);
+  expect(Math.abs(g.leftSpeaker.left - g.shelfLeft)).toBeLessThan(2);
+  expect(Math.abs(g.rightSpeaker.right - g.shelfRight)).toBeLessThan(2);
+  expect(g.shelfRight - g.shelfLeft).toBeGreaterThan(g.right - g.left);
   expect(g.shelfTop - g.bottom).toBeGreaterThan(35);
   expect(g.shelfBottom).toBeLessThanOrEqual(g.footerTop + 1);
   const pair = page.locator("[data-deck-speakers]");
@@ -67,11 +68,11 @@ async function expectAligned(page) {
   return g;
 }
 
-async function dragListeningRack(page) {
+async function dragListeningRack(page, reduced = false) {
   const rack = shelf(page).locator('[data-shelf-presentation="metal"]');
   const viewport = rack.locator('[data-shelf-viewport]');
-  const auto = rack.getByRole("button", { name: "Desplazamiento automático" });
-  if (await auto.isEnabled() && await auto.getAttribute("aria-pressed") === "true") await auto.click();
+  await expect(rack.locator("[data-shelf-arrow]")).toHaveCount(0);
+  if (!reduced) await expect(rack).toHaveAttribute("data-artist-drifting", "true");
   const read = async () => Number(await rack.getAttribute("data-artist-cycle-offset"));
   const length = Number(await rack.getAttribute("data-artist-cycle-length"));
   const difference = (from, to) => ((to - from + length / 2) % length + length) % length - length / 2;
@@ -85,12 +86,16 @@ async function dragListeningRack(page) {
     await page.mouse.move(center + dx, y, { steps: 6 });
     await expect(viewport).toHaveClass(/dragging/);
     const moved = await read();
-    expect(difference(before, moved)).toBeCloseTo(-dx, 0);
+    expect(Math.abs(difference(before, moved) + dx)).toBeLessThan(reduced ? 1 : 14);
     await page.waitForTimeout(220);
     expect(await read()).toBe(moved);
     await page.mouse.up();
     await expect(viewport).not.toHaveClass(/dragging/);
-    expect(await read()).toBe(moved);
+    if (reduced) expect(await read()).toBe(moved);
+    else {
+      await expect(rack).toHaveAttribute("data-artist-drifting", "true");
+      await expect.poll(async () => difference(moved, await read())).toBeGreaterThan(4);
+    }
     await expect(page.getByTestId("album-detail-page")).toHaveCount(0);
     await expect(page.locator("[data-rail-ready]")).toHaveAttribute("data-rail-moving", "false");
   }
@@ -105,6 +110,7 @@ test("Next listen opens the saved Batea below the same Deck, restores focus and 
   await hardware(page).evaluate((node) => { window.__listeningHardware = node; });
   await expect(shelf(page)).toBeHidden();
   await openListeningView(page, 0);
+  await expect(shelf(page).getByRole("heading")).toContainText("Neon Rooms");
   expect((await expectAligned(page)).top).toBeLessThan(before.top);
   expect(await hardware(page).evaluate((node) => window.__listeningHardware === node)).toBe(true);
   const cases = await shelf(page).locator("[data-batea-album-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.bateaAlbumId));
@@ -114,7 +120,9 @@ test("Next listen opens the saved Batea below the same Deck, restores focus and 
 
   await dragListeningRack(page);
 
-  const album = preferredAlbum(page);
+  const auto = shelf(page).getByRole("button", { name: "Desplazamiento automático" });
+  await auto.click();
+  const album = shelf(page).locator("[data-batea-album-id][tabindex='0']");
   const albumId = await album.getAttribute("data-batea-album-id");
   await shelf(page).locator("[data-batea-tray]").hover({ position: { x: 10, y: 8 } });
   await album.click();
@@ -122,13 +130,14 @@ test("Next listen opens the saved Batea below the same Deck, restores focus and 
   await expect(detail).toHaveAttribute("data-album-id", albumId);
   await expect(shelf(page)).toBeHidden();
   await detail.getByRole("button", { name: "Volver", exact: true }).click();
-  await expect(album).toBeFocused();
+  await expect(shelf(page).locator(`[data-batea-album-id="${albumId}"]`)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(shelf(page)).toBeHidden();
   await expect(toggle(page)).toBeFocused();
   expect(requests.play).toHaveLength(0);
 
   await toggle(page).click();
+  await expect(auto).toHaveAttribute("aria-pressed", "false");
   await shelf(page).locator("[data-batea-tray]").hover({ position: { x: 10, y: 8 } });
   await album.click();
   await page.evaluate(() => {
@@ -158,11 +167,11 @@ test("Next listen fits a short Split, keeps the playing track and returns to the
   await expect(booklet).toBeHidden();
   expect(await overlay(page).locator("[data-deck-mechanism]").evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0s");
   await expectAligned(page);
-  await dragListeningRack(page);
+  await dragListeningRack(page, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(async () => {
     const g = await geometry(page);
-    return Math.abs(g.right - g.shelfRight);
+    return Math.abs(g.rightSpeaker.right - g.shelfRight);
   }).toBeLessThan(2);
   await expectAligned(page);
   await preferredAlbum(page).click();

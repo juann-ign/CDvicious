@@ -294,7 +294,7 @@ export function DeckPinnedLayer() {
           onToggle={() => undefined} accentColor={accentColor} showTab={false} />
       </div>}
       <DeckNextDiscs open={listenOpen} mounted={listenMounted} panelId={listenPanelId}
-        chapterIndex={activeChapterIndex} currentAlbumId={discAlbumId} />
+        chapterIndex={activeChapterIndex} currentAlbumId={discAlbumId} currentAlbumName={visibleData?.track?.album.name} />
     </div>
     <footer className={styles.globalPlayer} aria-label="Reproductor global" data-global-player data-dock-click={playback.dockClick}
       data-footer-visible={footerVisible} data-prototype-player-active={prototypePlayerActive} aria-hidden={!footerVisible} inert={!footerVisible}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isMarqueeChapterActive, useMarqueeBelt } from "@/hooks/useMarqueeBelt";
 import { useArtistShelfLayout } from "@/hooks/useArtistShelfLayout";
 import { JewelSpine } from "./JewelSpine";
@@ -21,6 +21,7 @@ interface CrateShelfProps {
   /** Automatic drift for the main shelf; ordered shelves keep their own clock. */
   autoSpeed?: number;
   startAt?: "center" | "leading";
+  heading?: ReactNode;
 }
 
 type ShelfProps = CrateShelfProps & { active: boolean; chapterIndex: number; label: string };
@@ -95,18 +96,23 @@ function LoopShelf(props: ShelfProps) {
 }
 
 function OrderedShelf(props: ShelfProps) {
-  const { albums, active, chapterIndex, onGrabStart, onGrabEnd, startAt = "center" } = props;
+  const { albums, active, chapterIndex, onGrabStart, onGrabEnd, heading, startAt = "center" } = props;
   const unique = useMemo(() => [...new Map(albums.map((album) => [album.id, album])).values()], [albums]);
   const ids = useMemo(() => unique.map((album) => album.id), [unique]);
   const interaction = useShelfInteraction();
   const motion = useArtistShelfLayout({
-    ids, active, paused: interaction.hovering || !interaction.driftEnabled, chapterIndex, onGrabStart, onGrabEnd, startAt,
+    ids, active, paused: (!heading && interaction.hovering) || !interaction.driftEnabled, chapterIndex, onGrabEnd, startAt,
+    onGrabStart: () => {
+      if (heading) interaction.setHover(null);
+      onGrabStart?.();
+    },
+    releasePointerFocus: Boolean(heading),
   });
   return <ShelfView {...props} albums={unique} mode="ordered" interaction={interaction} motion={{ ...motion, fit: motion.layout.fit }} />;
 }
 
 function ShelfView({
-  albums, onSelect, active, chapterIndex, className, label, mode,
+  albums, onSelect, active, chapterIndex, className, label, mode, heading,
   motion, interaction, firstCopyRef,
 }: ShelfProps & {
   mode: "loop" | "ordered";
@@ -166,8 +172,8 @@ function ShelfView({
       data-artist-edition-count={ordered ? albums.length : undefined}
       inert={!active}
     >
-      {showControls && <div className={styles.toolbar} data-shelf-toolbar>
-        <div className={styles.pageNav}>
+      {(showControls || heading) && <div className={styles.toolbar} data-shelf-toolbar data-shelf-compact={heading ? true : undefined}>
+        {heading ?? <div className={styles.pageNav}>
           <button type="button" className={styles.chevBtn} data-shelf-arrow onClick={() => motion.stepPage(-1)}
             aria-label="Página anterior">
             <span aria-hidden="true">◄</span>
@@ -176,19 +182,21 @@ function ShelfView({
             aria-label="Página siguiente">
             <span aria-hidden="true">►</span>
           </button>
-        </div>
-        <button type="button" className={styles.beltToggle} data-shelf-toggle
+        </div>}
+        {showControls && (!heading || !motion.reducedMotion) && <button type="button" className={styles.beltToggle} data-shelf-toggle
           disabled={motion.reducedMotion} onClick={() => setDriftEnabled((value) => !value)}
           aria-label="Desplazamiento automático" aria-pressed={Boolean(drifting)}
           title={motion.reducedMotion ? "Movimiento reducido · navegación manual" : driftEnabled ? "Pausar la cinta" : "Reanudar la cinta"}>
           <span className={[styles.beltDot, drifting && styles.beltDotOn].filter(Boolean).join(" ")} />
-          <span aria-hidden="true">{drifting ? "Ⅱ" : "▶"}</span>
-        </button>
+          {heading ? <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+            <path d={drifting ? "M4 3h2.5v10H4zm5.5 0H12v10H9.5z" : "M5 3 13 8l-8 5z"} />
+          </svg> : <span aria-hidden="true">{drifting ? "Ⅱ" : "▶"}</span>}
+        </button>}
       </div>}
       <div
         className={`${styles.stage} ${styles.metalRack}`}
         data-batea-tray
-        onPointerEnter={() => setHovering(true)}
+        onPointerEnter={heading ? undefined : () => setHovering(true)}
         onPointerLeave={() => {
           setHovering(false);
           setHover(null);

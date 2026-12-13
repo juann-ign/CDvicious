@@ -190,8 +190,7 @@ export function fitRetreatedStereoDeck(player: DeckBounds, region: DeckBounds, s
   const speakers = pairBehind(adjusted, { ...region, bottom: Math.min(region.bottom, adjusted.bottom - 8) }, desired * scale, overlap);
   return { scale, speakers };
 }
-/** Next listen lowers the full rack beneath the player. Fit the cabinets into
- * the existing upper band, keeping the original player, rack and gap intact. */
+/** Align the lower rack to the outer edges of the stereo cabinets. */
 export function fitListeningStereoDeck(bounds: DeckBounds, width: number, height: number) {
   const listening = fitListeningDeck(bounds, width, height);
   const player = { left: listening.x + bounds.left * listening.scale, right: listening.x + bounds.right * listening.scale,
@@ -202,5 +201,5 @@ export function fitListeningStereoDeck(bounds: DeckBounds, width: number, height
   const bottom = Math.max(top, Math.min(player.bottom - 12, listening.shelfTop - 12));
   const speakers = pairBehind(player, { left: margin, right: width - margin, top, bottom },
     Math.min(260, (player.bottom - player.top) * .84), .44);
-  return { ...listening, speakers };
+  return { ...listening, shelfWidth: speakers.rightX - speakers.leftX + speakers.width, speakers };
 }

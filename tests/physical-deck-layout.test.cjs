@@ -278,13 +278,15 @@ test("raised Deck and Split keep their foreground disc and lower camera edge cle
     assert.ok(right.right > center + playerWidth / 2);
   }
 });
-test("Next listen stereo joins the corners without moving the player or rack at desktop and notebook heights", () => {
+test("En sintonía widens the rack to the speaker edges without moving the player", () => {
   for (const [width, height] of [[1920, 880], [1440, 700], [1280, 600], [1280, 520]]) {
     const approved = fitListeningDeck(closed, width, height);
     const fitted = fitListeningStereoDeck(closed, width, height);
-    for (const key of Object.keys(approved)) close(fitted[key], approved[key]);
+    for (const key of Object.keys(approved).filter(key => key !== "shelfWidth")) close(fitted[key], approved[key]);
     const player = project(closed, fitted);
     const [left, right] = speakerRects(fitted.speakers);
+    close(fitted.shelfWidth, right.right - left.left);
+    assert.ok(fitted.shelfWidth > approved.shelfWidth);
     assert.ok(fitted.speakers.height >= 135 && fitted.speakers.height <= 260);
     close(fitted.speakers.width, fitted.speakers.height * .48);
     close(left.right - player.left, fitted.speakers.width * .44);

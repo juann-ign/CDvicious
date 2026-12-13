@@ -12,6 +12,7 @@ interface Options {
   startAt?: "center" | "leading";
   onGrabStart?: () => void;
   onGrabEnd?: () => void;
+  releasePointerFocus?: boolean;
 }
 interface Slot {
   id: string;
@@ -69,7 +70,14 @@ export function useArtistShelfLayout(options: Options) {
       paintRef.current();
     },
     onRelease: () => syncRef.current(),
-    onGrabStart: options.onGrabStart,
+    onGrabStart: () => {
+      if (optionsRef.current.releasePointerFocus) {
+        const element = document.activeElement;
+        if (element instanceof HTMLElement && element.matches("button[data-batea-album-id]") &&
+          containerRef.current?.contains(element)) element.blur();
+      }
+      optionsRef.current.onGrabStart?.();
+    },
     onGrabEnd: options.onGrabEnd,
   });
 
