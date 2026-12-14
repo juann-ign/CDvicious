@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, getValidAccessToken } from "@/lib/session";
 import mockCollection from "@/mocks/collection.json";
+import { mockArtists, mockArtistReleases } from "@/mocks/artistCatalog";
 import wikidata from "@/data/wikidata-genre-index.json";
 import publicAlbums from "@/data/public-album-genres.json";
 import { cached } from "@/lib/serverCache";
@@ -18,6 +19,18 @@ const SPOTIFY_MAX_LIMIT = 50;
 const COLLECTION_BASE_TTL_MS = 2 * 60 * 1000;
 const COLLECTION_GENRES_TTL_MS = 10 * 60 * 1000;
 const matchPublicGenres = buildAlbumGenreIndex(wikidata.records, publicAlbums, process.env.CDV_MUSICBRAINZ_RELEASE_GENRES);
+
+function mockSavedAlbums(): AlbumItem[] {
+  const density = process.env.CDV_MOCK_DENSE_COLLECTION;
+  if (density !== "1" && (density === "0" || process.env.NODE_ENV !== "development")) return mockCollection;
+  const albums = new Map<string, AlbumItem>(mockCollection.map(album => [album.id, album]));
+  for (const artist of mockArtists) {
+    for (const album of mockArtistReleases(artist.id, "album")) {
+      if (!albums.has(album.id)) albums.set(album.id, album);
+    }
+  }
+  return [...albums.values()];
+}
 
 type GenreResponse = {
   albums: AlbumItem[];
@@ -167,14 +180,15 @@ export async function GET(request: NextRequest) {
   const includeGenres = diagnostics || request.nextUrl.searchParams.get("includeGenres") === "1";
   // Dev/testing only: never touch session, server cache, or Spotify in mock mode.
   if (mock) {
+    const saved = mockSavedAlbums();
     if (!includeGenres) {
       return NextResponse.json(
-        mockCollection.map((album) => ({ ...album, genres: [] })),
+        saved.map((album) => ({ ...album, genres: [] })),
         { headers: { "X-CDV-Genres-State": "not-requested" } },
       );
     }
-    const artists = new Set(mockCollection.flatMap((album) => album.artists.map((artist) => artist.id)));
-    const albums: AlbumItem[] = mockCollection.map((album) => ({ ...album, genres: normalizeGenres(album.genres), genreMetadata: {
+    const artists = new Set(saved.flatMap((album) => album.artists.map((artist) => artist.id)));
+    const albums: AlbumItem[] = saved.map((album) => ({ ...album, genres: normalizeGenres(album.genres), genreMetadata: {
       source: "demo", state: "complete", resolvedArtists: new Set(album.artists.map((artist) => artist.id)).size, totalArtists: new Set(album.artists.map((artist) => artist.id)).size,
     } }));
     return genreResponse({ albums, state: albums.some((album) => album.genres?.length) ? "complete" : "empty", resolved: artists.size, total: artists.size }, diagnostic);
