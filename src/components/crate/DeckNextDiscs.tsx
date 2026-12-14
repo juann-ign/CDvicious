@@ -78,25 +78,20 @@ export function DeckNextDiscs({ open, mounted, panelId, chapterIndex, currentAlb
     if (!open) release();
   }, [open, release]);
 
-  const { discs, matchesCount } = useMemo(() => {
-    if (!mounted || !albums) return { discs: [], matchesCount: 0 };
+  const discs = useMemo(() => {
+    if (!mounted || !albums) return [];
     const shelf = bateaAlbums(albums);
     const currentIndex = shelf.findIndex((album) => album.id === currentAlbumId);
     const saved = currentIndex < 0 ? shelf : [...shelf.slice(currentIndex + 1), ...shelf.slice(0, currentIndex)];
     const matches = currentAlbum ? relatedAlbums(currentAlbum, albums).map(({ album }) => album) : [];
     const seen = new Set(matches.map(({ id }) => id));
-    const discs = [...matches, ...saved.filter(({ id }) => !seen.has(id))].slice(0, shelf.length);
-    return { discs, matchesCount: matches.length };
+    return [...matches, ...saved.filter(({ id }) => !seen.has(id))].slice(0, shelf.length);
   }, [albums, currentAlbum, currentAlbumId, mounted]);
 
-  const allAffinities = matchesCount > 0 && matchesCount === discs.length;
   const title = currentAlbumName
-    ? `${allAffinities ? "Discos afines a" : "Discos para seguir con"} «${currentAlbumName}»`
+    ? `Discos similares a ${currentAlbumName}`
     : "Discos guardados para escuchar";
-  const heading = <div className={styles.headingGroup}>
-    <h2 id={`${panelId}-title`} className={styles.heading} title={title}>{title}</h2>
-    {matchesCount > 0 && !allAffinities && <span className={styles.affinities}>Afines primero</span>}
-  </div>;
+  const heading = <h2 id={`${panelId}-title`} className={styles.heading} title={title}>{title}</h2>;
 
   return <section className={styles.shelf} aria-labelledby={mounted ? `${panelId}-title` : undefined} id={panelId}
     aria-hidden={!open} inert={!open} data-next-listen-panel data-open={open} data-lenis-prevent>

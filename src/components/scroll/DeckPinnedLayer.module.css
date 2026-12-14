@@ -163,6 +163,7 @@
   display: flex;
   gap: 8px;
 }
+.layer[data-next-listen-open="true"] .deckActions { bottom: calc(12px - var(--shell-player-height)); }
 .deckActions button {
   border: 1px solid #697a63;
   border-radius: 0;

@@ -43,7 +43,7 @@ export function fitStereoDeck(closed: DeckBounds, open: DeckBounds, frameWidth: 
 }
 
 /** Fit both parts of the listening view to the measured metal silhouette. */
-export function fitListeningDeck(bounds: DeckBounds, width: number, height: number) {
+export function fitListeningDeck(bounds: DeckBounds, width: number, height: number, bottomAllowance = 0) {
   const preferredTop = Math.min(72, Math.max(62, height * .095));
   const gap = Math.min(66, Math.max(36, height * .078));
   // Keep the approved equipment width and case size. Metal chrome is fitted
@@ -62,7 +62,11 @@ export function fitListeningDeck(bounds: DeckBounds, width: number, height: numb
   const shelfHeadroom = shelfTrackBottom + 38;
   const shelfFloorDepth = shelfTrackBottom + 16;
   const shelfHeight = caseSize + shelfHeadroom + 2 * shelfPadding + 55; // 30px controls, two 9px gaps and 7px dots.
-  const top = Math.min(preferredTop, Math.max(12, height - visibleHeight - gap - shelfHeight));
+  const fittedTop = Math.min(preferredTop, Math.max(12, height - visibleHeight - gap - shelfHeight));
+  const spareBelow = height + bottomAllowance - (fittedTop + visibleHeight + gap + shelfHeight);
+  // Settle the whole composition lower on tall screens, reserving breathing
+  // room under the page indicators when the available height allows it.
+  const top = fittedTop + Math.min(80, Math.max(0, spareBelow - 16));
   const shelfTop = top + visibleHeight + gap;
   return { ...fit, y: top - bounds.top * fit.scale, shelfWidth, shelfTop, caseSize,
     shelfHeight, shelfPadding, shelfTrackBottom, shelfHeadroom, shelfFloorDepth };
@@ -191,8 +195,8 @@ export function fitRetreatedStereoDeck(player: DeckBounds, region: DeckBounds, s
   return { scale, speakers };
 }
 /** Align the lower rack to the outer edges of the stereo cabinets. */
-export function fitListeningStereoDeck(bounds: DeckBounds, width: number, height: number) {
-  const listening = fitListeningDeck(bounds, width, height);
+export function fitListeningStereoDeck(bounds: DeckBounds, width: number, height: number, bottomAllowance = 0) {
+  const listening = fitListeningDeck(bounds, width, height, bottomAllowance);
   const player = { left: listening.x + bounds.left * listening.scale, right: listening.x + bounds.right * listening.scale,
     top: listening.y + bounds.top * listening.scale, bottom: listening.y + bounds.bottom * listening.scale };
   // Both upper toolbar buttons keep their horizontal lanes in the full-width listen view.

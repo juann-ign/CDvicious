@@ -126,6 +126,12 @@ export function useArtistShelfLayout(options: Options) {
     if (nextPage !== pageRef.current) { pageRef.current = nextPage; setPage(nextPage); }
     const root = viewport.closest<HTMLElement>("[data-artist-shelf]");
     if (root) {
+      if (current.startAt === "leading" && current.pitch > 0) {
+        // Both steel dividers follow the same unquantized offset as the cases.
+        const left = current.inset + (current.slotWidth - current.pitch) / 2;
+        const shift = wrapArtistShelf(left - offset.current, current.pitch) - current.pitch;
+        root.style.setProperty("--rack-lane-shift", `${shift}px`);
+      }
       publishState(root, "artistCycleOffset", offset.current.toFixed(4));
       publishState(root, "artistCycleLength", String(current.length));
       publishState(root, "artistSequence", entry.current && !current.fit ? "entry" : "cycle");
@@ -160,6 +166,7 @@ export function useArtistShelfLayout(options: Options) {
       offset.current = rebaseArtistShelf(priorIds.current, ids, offset.current, layoutRef.current, next, anchorId.current, entry.current);
       priorIds.current = [...ids];
       layoutRef.current = next;
+      if (startAt === "leading") viewport.closest<HTMLElement>("[data-artist-shelf]")?.style.setProperty("--rack-lane-pitch", `${next.pitch}px`);
       slots.current = nodes.flatMap((node) => {
         const button = node.querySelector<HTMLButtonElement>("button[data-batea-album-id]");
         return button ? [{ id: button.dataset.bateaAlbumId!, node, button }] : [];

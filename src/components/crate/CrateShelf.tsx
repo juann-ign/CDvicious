@@ -168,6 +168,7 @@ function ShelfView({
       data-shelf-chapter={chapterIndex}
       data-belt-animation-enabled="false"
       data-artist-shelf={ordered || undefined}
+      data-shelf-slots={ordered && Boolean(heading) || undefined}
       data-artist-shelf-layout={ordered ? (motion.fit ? "static" : "cycle") : undefined}
       data-artist-edition-count={ordered ? albums.length : undefined}
       inert={!active}
@@ -207,6 +208,7 @@ function ShelfView({
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
         }}
       >
+        {heading && ordered && <div className={styles.lanePattern} data-rack-lanes aria-hidden="true" />}
         <div ref={motion.containerRef} data-shelf-viewport className={[styles.viewport, motion.isDragging && styles.dragging].filter(Boolean).join(" ")}>
           <div ref={motion.trackRef} data-shelf-track className={[styles.track, ordered && styles.orderedTrack].filter(Boolean).join(" ")}>
             {ordered ? cases.map((item, index) => (

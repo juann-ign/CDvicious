@@ -21,7 +21,7 @@ function harness(chapter, kind = "marquee", reducedMotion = false) {
       dispatch(name, event = {}) { for (const callback of [...(callbacks.get(name) ?? [])]) callback(event); },
     };
   };
-  const artistRoot = { dataset: {} };
+  const artistRoot = { dataset: {}, style: { setProperty() {} } };
   let slots = [], focusedId = null;
   const viewport = { ...events(), clientWidth: 600, scrollLeft: 0, parentElement: { scrollLeft: 0 },
     closest: () => artistRoot, contains: (node) => slots.some((slot) => slot.button === node),
