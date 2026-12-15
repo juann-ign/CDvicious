@@ -14,6 +14,7 @@ interface JewelCaseFrontProps {
   gridColumn?: number;
   gridRow?: number;
   presentation?: "default" | "collection";
+  artworkPriority?: "high" | "low" | "auto";
 }
 
 export const JewelCaseFront = memo(function JewelCaseFront({
@@ -24,6 +25,7 @@ export const JewelCaseFront = memo(function JewelCaseFront({
   tabIndex,
   gridColumn,
   gridRow,
+  artworkPriority = "auto",
 }: JewelCaseFrontProps) {
   const artwork = presentation === "collection"
     ? album.images.reduce((best, image) => {
@@ -52,7 +54,8 @@ export const JewelCaseFront = memo(function JewelCaseFront({
       <span className={`${styles.caseFace} ${material.face}`} data-jewel-material="shared">
         <span className={styles.cover}>
           {artwork?.url && (
-            <Image src={artwork.url} alt="" fill sizes="140px" unoptimized className={styles.art} />
+            <Image src={artwork.url} alt="" fill sizes="140px" unoptimized className={styles.art}
+              loading={artworkPriority === "high" ? "eager" : "lazy"} fetchPriority={artworkPriority} />
           )}
           <span className={material.bookletMold} data-jewel-detail="booklet-mold" aria-hidden="true" />
         </span>

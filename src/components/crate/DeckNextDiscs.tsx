@@ -1,14 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useRailActions } from "@/components/scroll/RailContext";
 import { bateaAlbums } from "@/lib/bateaAlbums";
 import { loadCollection, loadCollectionGenres, useCollectionCache } from "@/lib/collectionClient";
 import { relatedAlbums } from "@/lib/relatedAlbums";
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
-import { CrateShelf } from "./CrateShelf";
 import control from "@/components/DeckTrackSelector.module.css";
 import styles from "./DeckNextDiscs.module.css";
+
+const CrateShelf = dynamic(() => import("./CrateShelf").then((module) => module.CrateShelf), { ssr: false });
 
 interface ToggleProps {
   open: boolean;

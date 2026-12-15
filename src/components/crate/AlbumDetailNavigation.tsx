@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRailActions } from "@/components/scroll/RailContext";
 import { useDiscPlaybackLaunch } from "@/hooks/useDiscPlaybackLaunch";
 import { getPlaybackState } from "@/lib/playbackSnapshotCoordinator";
 import { useCollectionCache } from "@/lib/collectionClient";
 import { hasEditionGenres } from "@/lib/collectionFilters";
-import { relatedAlbums } from "@/lib/relatedAlbums";
+import { relatedAlbums, type RelatedAlbum } from "@/lib/relatedAlbums";
+import { scheduleAfterPaint } from "@/lib/scheduleAfterPaint";
 import type { AlbumItem } from "@/types/crate";
 import { AlbumDetailPage } from "./AlbumDetailPage";
 import { RailFlyingDisc } from "./RailFlyingDisc";
@@ -77,13 +78,21 @@ export function AlbumDetailHost() {
   const host = useRef<HTMLDivElement>(null);
   const sourceChapter = selection?.sourceChapter;
   const selectedAlbum = selection?.album;
+  const [related, setRelated] = useState<{ album: AlbumItem; catalog: AlbumItem[]; items: RelatedAlbum[] } | null>(null);
   const album = useMemo(() => {
     if (!selectedAlbum) return undefined;
     const cached = albums?.find(({ id }) => id === selectedAlbum.id);
     if (!cached?.genres?.length || (hasEditionGenres(selectedAlbum) && !hasEditionGenres(cached))) return selectedAlbum;
     return { ...selectedAlbum, genres: cached.genres, genreMetadata: cached.genreMetadata };
   }, [selectedAlbum, albums]);
-  const suggestions = useMemo(() => album && albums ? relatedAlbums(album, albums) : [], [album, albums]);
+  const suggestions = related && related.album === album && related.catalog === albums ? related.items : undefined;
+  const playOnOpen = selection?.playOnOpen;
+  useEffect(() => {
+    if (!album || !albums || playOnOpen) return;
+    return scheduleAfterPaint(() => {
+      if (!getPlaybackState().busy) setRelated({ album, catalog: albums, items: relatedAlbums(album, albums) });
+    });
+  }, [album, albums, playOnOpen]);
 
   useLayoutEffect(() => {
     if (sourceChapter === undefined) return;
