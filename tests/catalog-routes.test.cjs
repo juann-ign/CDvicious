@@ -47,6 +47,7 @@ test("discografía consulta por ID y grupo, con offset y límite 10; rechaza apa
     "next/server": next,
     "@/lib/catalogServer": { CATALOG_PAGE_SIZE: 10, catalogOffset: (s) => Number(s ?? 0), nextCatalogOffset: () => 20, catalogRequest: async (path) => { observed = path; return { items: [{ id: "release" }], total: 35 }; } },
     "@/mocks/artistCatalog": {},
+    "@/lib/collectionFilters": { isCollectionAlbum: () => false },
   }, { process: { env: { NEXT_PUBLIC_SPOTIFY_MOCK: "0" } } });
   const response = await api.GET(new Request("http://local/api/artists/artist123/albums?group=single&offset=10"), { params: Promise.resolve({ id: "artist123" }) });
   assert.equal(observed, "artists/artist123/albums?include_groups=single&limit=10&offset=10");

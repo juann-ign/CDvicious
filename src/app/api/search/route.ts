@@ -5,6 +5,7 @@ import { mockArtists, mockArtistReleases } from "@/mocks/artistCatalog";
 import mockCollection from "@/mocks/collection.json";
 import { findAlbumArtistMatches, matchesSearchText, rankArtistMatches, searchWords, unaccentedSearchQuery } from "@/lib/searchText";
 import type { ArtistItem, ReleaseGroup } from "@/types/artist";
+import { classifyCatalogAlbums, demoAlbumMetadata } from "@/lib/albumMetadataServer";
 
 const MAX_SEARCH_OFFSET = 1000;
 const MAX_QUERY_LENGTH = 160;
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
       // demo searches only the project's own fictional artist catalog.
       const fictional = mockArtists.filter(({ id }) => id !== "demo-beatles");
       const editions = fictional.flatMap(({ id }) => RELEASE_GROUPS.flatMap((group) => mockArtistReleases(id, group)));
-      return NextResponse.json(catalogSearchMatches(q, fictional, [...mockCollection, ...editions], CATALOG_PAGE_SIZE));
+      return NextResponse.json(catalogSearchMatches(q, fictional, [...mockCollection, ...editions].map(demoAlbumMetadata), CATALOG_PAGE_SIZE));
     }
     if (type === "album") return NextResponse.json(mockCollection.filter((album) => matchesSearchText(q, album.name, ...album.artists.map((artist) => artist.name))).slice(0, CATALOG_PAGE_SIZE));
     if (includeReleases) {
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
         if (!fallback) return NextResponse.json({ error: "INVALID_SEARCH_PAGE" }, { status: 502 });
         result = catalogSearchMatches(q, [...fallback.artists, ...pages.artists], [...pages.albums, ...fallback.albums], CATALOG_PAGE_SIZE);
       }
-      return NextResponse.json(result, { headers: { "X-CDV-Search-Requests": String(requests) } });
+      return NextResponse.json({ ...result, albums: classifyCatalogAlbums(result.albums) }, { headers: { "X-CDV-Search-Requests": String(requests) } });
     }
     // Preserve the existing unwrapped album array response.
     if (type === "album") return NextResponse.json(data.albums?.items ?? []);

@@ -311,14 +311,18 @@ function collectionRoute({ fetchAlbums, detailed, mock = false, expireBase = fal
     constructor(message, status, reason, retryAfter) { super(message); Object.assign(this, { status, reason, retryAfter }); }
   }
   const cache = new Map();
+  const metadata = load("src/lib/albumMetadataServer.ts", {
+    "@/data/wikidata-genre-index.json": { default: { records: wikidata } },
+    "@/data/public-album-genres.json": { default: publicAlbums },
+    "./albumGenreIndex": genreIndex(),
+    "./collectionFilters": load("src/lib/collectionFilters.ts"),
+  }, { process: { env: { CDV_MUSICBRAINZ_RELEASE_GENRES: editions } } });
   return load("src/app/api/collection/route.ts", {
     "node:crypto": require("node:crypto"),
     "next/server": { NextResponse: { json: (data, options) => Response.json(data, options) } },
     "@/lib/session": { getSession: async () => ({ accessToken: "private-token" }) },
     "@/mocks/collection.json": { default: require("../src/mocks/collection.json") },
-    "@/data/wikidata-genre-index.json": { default: { records: wikidata } },
-    "@/data/public-album-genres.json": { default: publicAlbums },
-    "@/lib/albumGenreIndex": genreIndex(),
+    "@/lib/albumMetadataServer": metadata,
     "@/lib/collectionFilters": load("src/lib/collectionFilters.ts"),
     "@/lib/serverCache": { cached: async (key, _ttl, loader) => { if (expireBase && key.startsWith("collection:base:")) return loader(); if (cache.has(key)) return cache.get(key); const result = await loader(); cache.set(key, result); return result; } },
     "@/lib/spotify": { SpotifyApiError, fetchSpotifyWebApi: fetchAlbums, fetchArtistGenresDetailed: detailed },

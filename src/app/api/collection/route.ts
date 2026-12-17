@@ -3,11 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, getValidAccessToken } from "@/lib/session";
 import mockCollection from "@/mocks/collection.json";
 import { mockArtists, mockArtistReleases } from "@/mocks/artistCatalog";
-import wikidata from "@/data/wikidata-genre-index.json";
-import publicAlbums from "@/data/public-album-genres.json";
 import { cached } from "@/lib/serverCache";
 import { collectionGenreCoverage, hasEditionGenres, isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
-import { buildAlbumGenreIndex } from "@/lib/albumGenreIndex";
+import { classifyAlbum as matchPublicGenres, demoAlbumMetadata } from "@/lib/albumMetadataServer";
 import type { AlbumItem } from "@/types/crate";
 import {
   fetchArtistGenresDetailed,
@@ -18,7 +16,6 @@ import {
 const SPOTIFY_MAX_LIMIT = 50;
 const COLLECTION_BASE_TTL_MS = 2 * 60 * 1000;
 const COLLECTION_GENRES_TTL_MS = 10 * 60 * 1000;
-const matchPublicGenres = buildAlbumGenreIndex(wikidata.records, publicAlbums, process.env.CDV_MUSICBRAINZ_RELEASE_GENRES);
 
 function mockSavedAlbums(): AlbumItem[] {
   const density = process.env.CDV_MOCK_DENSE_COLLECTION;
@@ -188,9 +185,7 @@ export async function GET(request: NextRequest) {
       );
     }
     const artists = new Set(saved.flatMap((album) => album.artists.map((artist) => artist.id)));
-    const albums: AlbumItem[] = saved.map((album) => ({ ...album, genres: normalizeGenres(album.genres), genreMetadata: {
-      source: "demo", state: "complete", resolvedArtists: new Set(album.artists.map((artist) => artist.id)).size, totalArtists: new Set(album.artists.map((artist) => artist.id)).size,
-    } }));
+    const albums = saved.map(demoAlbumMetadata);
     return genreResponse({ albums, state: albums.some((album) => album.genres?.length) ? "complete" : "empty", resolved: artists.size, total: artists.size }, diagnostic);
   }
 

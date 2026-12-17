@@ -3,9 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRailActions } from "@/components/scroll/RailContext";
 import { useDiscPlaybackLaunch } from "@/hooks/useDiscPlaybackLaunch";
+import { useAlbumMetadata } from "@/hooks/useAlbumMetadata";
 import { getPlaybackState } from "@/lib/playbackSnapshotCoordinator";
 import { useCollectionCache } from "@/lib/collectionClient";
 import { hasEditionGenres } from "@/lib/collectionFilters";
+import { bestAlbumMetadata } from "@/lib/albumMetadata";
 import { relatedAlbums, type RelatedAlbum } from "@/lib/relatedAlbums";
 import { scheduleAfterPaint } from "@/lib/scheduleAfterPaint";
 import type { AlbumItem } from "@/types/crate";
@@ -78,13 +80,14 @@ export function AlbumDetailHost() {
   const host = useRef<HTMLDivElement>(null);
   const sourceChapter = selection?.sourceChapter;
   const selectedAlbum = selection?.album;
+  const cachedAlbum = albums?.find(({ id }) => id === selectedAlbum?.id);
+  const existing = selectedAlbum ? bestAlbumMetadata(selectedAlbum, cachedAlbum) : undefined;
+  const metadata = useAlbumMetadata(existing?.id, Boolean(existing && !hasEditionGenres(existing) && !selection?.playOnOpen));
   const [related, setRelated] = useState<{ album: AlbumItem; catalog: AlbumItem[]; items: RelatedAlbum[] } | null>(null);
   const album = useMemo(() => {
     if (!selectedAlbum) return undefined;
-    const cached = albums?.find(({ id }) => id === selectedAlbum.id);
-    if (!cached?.genres?.length || (hasEditionGenres(selectedAlbum) && !hasEditionGenres(cached))) return selectedAlbum;
-    return { ...selectedAlbum, genres: cached.genres, genreMetadata: cached.genreMetadata };
-  }, [selectedAlbum, albums]);
+    return bestAlbumMetadata(bestAlbumMetadata(selectedAlbum, cachedAlbum), metadata.data?.album);
+  }, [selectedAlbum, cachedAlbum, metadata.data]);
   const suggestions = related && related.album === album && related.catalog === albums ? related.items : undefined;
   const playOnOpen = selection?.playOnOpen;
   useEffect(() => {
@@ -116,6 +119,10 @@ export function AlbumDetailHost() {
   return <>
     {selection && album && <div ref={host} className={styles.host} data-album-detail-host data-lenis-prevent>
       <AlbumDetailPage key={album.id} album={album} initialPlayError={selection.error} playOnOpen={selection.playOnOpen}
+        metadataStatus={metadata.loading ? "Consultando géneros…" : metadata.error ? "No se pudieron consultar los géneros." :
+          metadata.data?.state === "ambiguous" ? "Hay datos contradictorios sobre este álbum." :
+          metadata.data?.state === "partial" ? "Metadata parcial." : !album.genres?.length ? "Géneros sin informar." : undefined}
+        onRetryMetadata={metadata.error || metadata.data?.state === "partial" ? metadata.retry : undefined}
         suggestions={suggestions} onBrowseAlbum={browseAlbum}
         onClose={() => closeAlbum()} onLoad={() => closeAlbum(false)}
         onPlay={(origin, execution) => launch(selection.album, origin, execution, {

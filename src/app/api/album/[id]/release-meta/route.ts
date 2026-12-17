@@ -1,145 +1,52 @@
 import { NextResponse } from "next/server";
+import { catalogRequest } from "@/lib/catalogServer";
+import { classifyAlbum, demoAlbumMetadata } from "@/lib/albumMetadataServer";
+import { hasEditionGenres, isCollectionAlbum, normalizeCollectionAlbum, normalizeGenres } from "@/lib/collectionFilters";
+import { fetchArtistGenresDetailed } from "@/lib/spotify";
 import { getValidAccessToken } from "@/lib/session";
 import { getMockAlbum } from "@/mocks/demoCatalog";
+import type { AlbumMetadata } from "@/lib/albumMetadata";
 
-interface SpotifyAlbumDetails { name: string; artists?: { name: string }[]; release_date?: string; label?: string; genres?: string[]; }
-interface MusicBrainzRelease { id: string; score?: number; date?: string; country?: string; }
-interface MusicBrainzSearchResponse { releases?: MusicBrainzRelease[]; }
-interface MusicBrainzReleaseLookup { date?: string; country?: string; "label-info"?: { "catalog-number"?: string; label?: { name?: string } }[]; media?: { format?: string }[]; }
-interface LastFmResponse { album?: { toptags?: { tag?: { name?: string }[] } } }
-interface ReleaseMeta { year?: string; label?: string; catalogNumber?: string; format?: string; country?: string; tags?: string[]; }
+const headers = { "Cache-Control": "private, no-store" };
 
-const META_CACHE = new Map<string, { expiresAt: number; value: ReleaseMeta }>();
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-let musicBrainzQueue = Promise.resolve();
-let nextMusicBrainzAt = 0;
-
-function sleep(ms: number) { return new Promise((resolve) => setTimeout(resolve, ms)); }
-function queueMusicBrainz<T>(task: () => Promise<T>) {
-  const run = musicBrainzQueue.then(async () => {
-    const wait = Math.max(0, nextMusicBrainzAt - Date.now());
-    if (wait > 0) await sleep(wait);
-    nextMusicBrainzAt = Date.now() + 1100;
-    return task();
-  });
-  musicBrainzQueue = run.then(() => undefined, () => undefined);
-  return run;
-}
-function quoteLucene(value: string) { return value.replace(/[\"]/g, "\$&"); }
-
-async function getSpotifyAlbum(id: string, accessToken: string) {
-  const res = await fetch("https://api.spotify.com/v1/albums/" + encodeURIComponent(id), {
-    headers: { Authorization: "Bearer " + accessToken },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  return (await res.json()) as SpotifyAlbumDetails;
+function respond(album: AlbumMetadata["album"], state: AlbumMetadata["state"]) {
+  return NextResponse.json({ album, state, year: album.release_date?.slice(0, 4), label: album.label, tags: album.genres ?? [] }, { headers });
 }
 
-async function getMusicBrainzRelease(artist: string, album: string) {
-  return queueMusicBrainz(async () => {
-    const query = 'artist:"' + quoteLucene(artist) + '" AND release:"' + quoteLucene(album) + '"';
-    const searchRes = await fetch(
-      "https://musicbrainz.org/ws/2/release/?query=" + encodeURIComponent(query) + "&limit=5&fmt=json",
-      {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "CDvicious/0.1 (github.com/juann-ign/CDvicious)",
-        },
-        next: { revalidate: 86400 },
-      },
-    );
-    if (!searchRes.ok) return null;
-    const searchData = (await searchRes.json()) as MusicBrainzSearchResponse;
-    const candidate = (searchData.releases ?? []).slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
-    if (!candidate?.id) return null;
-
-    await sleep(Math.max(0, nextMusicBrainzAt - Date.now()));
-    nextMusicBrainzAt = Date.now() + 1100;
-
-    const lookupRes = await fetch(
-      "https://musicbrainz.org/ws/2/release/" + candidate.id + "?inc=labels+media&fmt=json",
-      {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "CDvicious/0.1 (github.com/juann-ign/CDvicious)",
-        },
-        next: { revalidate: 86400 },
-      },
-    );
-    if (!lookupRes.ok) return null;
-    return (await lookupRes.json()) as MusicBrainzReleaseLookup;
-  });
-}
-
-async function getLastFmTags(artist: string, album: string) {
-  const apiKey = process.env.LASTFM_API_KEY;
-  if (!apiKey) return [];
-  try {
-    const params = new URLSearchParams({ method: "album.getTopTags", api_key: apiKey, artist, album, format: "json", autocorrect: "1" });
-    const res = await fetch("https://ws.audioscrobbler.com/2.0/?" + params.toString(), { next: { revalidate: 86400 } });
-    if (!res.ok) return [];
-    const data = (await res.json()) as LastFmResponse;
-    return (data.album?.toptags?.tag ?? []).map((tag) => tag.name?.trim()).filter((tag): tag is string => Boolean(tag)).slice(0, 3);
-  } catch {
-    return [];
-  }
-}
-
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-
   if (process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1") {
-    const album = getMockAlbum(id);
-
-    return NextResponse.json({
-      year: album?.release_date?.slice(0, 4),
-      label: album?.label ?? "CDvicious Demo Label",
-      format: "COMPACT DISC",
-      country: "AR",
-      tags: album?.genres ?? [],
-    });
+    const demo = getMockAlbum(id);
+    if (!demo) return NextResponse.json({ error: "ALBUM_NOT_FOUND" }, { status: 404, headers });
+    return respond(demoAlbumMetadata(demo), demo.genres?.length ? "complete" : "unavailable");
   }
-
-  const url = new URL(_request.url);
-  const queryArtist = url.searchParams.get("artist")?.trim() ?? "";
-  const queryAlbum = url.searchParams.get("album")?.trim() ?? "";
-  const cached = META_CACHE.get(id);
-  if (cached && cached.expiresAt > Date.now()) return NextResponse.json(cached.value);
-
-  const accessToken = await getValidAccessToken();
-  if (!accessToken) return NextResponse.json({}, { status: 401 });
+  if (!/^[A-Za-z0-9]{22}$/.test(id)) return NextResponse.json({ error: "INVALID_ALBUM_ID" }, { status: 400, headers });
 
   try {
-    let spotifyAlbum: SpotifyAlbumDetails | null = null;
-    let artist = queryArtist;
-    let album = queryAlbum;
+    const data = await catalogRequest(`albums/${id}`, "GET /v1/albums/:id", request.signal);
+    if (data instanceof Response) return data;
+    if (!isCollectionAlbum(data) || data.id !== id) return NextResponse.json({ error: "INVALID_ALBUM" }, { status: 502, headers });
+    const album = classifyAlbum(normalizeCollectionAlbum(data));
+    if (hasEditionGenres(album)) return respond(album, "complete");
+    if (classifyAlbum.isAmbiguous(album)) return respond({ ...album, genres: [] }, "ambiguous");
 
-    if (!artist || !album) {
-      spotifyAlbum = await getSpotifyAlbum(id, accessToken);
-      if (!spotifyAlbum) return NextResponse.json({}, { status: 502 });
-      artist = spotifyAlbum.artists?.[0]?.name ?? "";
-      album = spotifyAlbum.name ?? "";
+    const ids = [...new Set(album.artists.map(artist => artist.id).filter(Boolean))];
+    const token = await getValidAccessToken();
+    if (!token || !ids.length || request.signal.aborted) return respond({ ...album, genres: [] }, "unavailable");
+    try {
+      const result = await fetchArtistGenresDetailed(token, ids, { signal: request.signal });
+      const genres = normalizeGenres(ids.flatMap(artist => result.byArtist[artist] ?? []));
+      const resolved = ids.filter(artist => Object.hasOwn(result.byArtist, artist)).length;
+      const state = genres.length ? resolved === ids.length ? "complete" : "partial" : result.error ? "partial" : "unavailable";
+      const response = respond({ ...album, genres, genreMetadata: {
+        source: "spotify-artist", state, resolvedArtists: resolved, totalArtists: ids.length,
+      } }, state);
+      if (result.error?.retryAfter) response.headers.set("Retry-After", result.error.retryAfter);
+      return response;
+    } catch {
+      return respond({ ...album, genres: [] }, "partial");
     }
-    const [musicBrainz, lastFmTags] = await Promise.all([
-      getMusicBrainzRelease(artist, album),
-      getLastFmTags(artist, album),
-    ]);
-
-    const meta: ReleaseMeta = {
-      year: musicBrainz?.date?.slice(0, 4) ?? spotifyAlbum?.release_date?.slice(0, 4),
-      label: musicBrainz?.["label-info"]?.[0]?.label?.name ?? spotifyAlbum?.label,
-      catalogNumber: musicBrainz?.["label-info"]?.find((info) => info["catalog-number"])?.["catalog-number"],
-      format: musicBrainz?.media?.[0]?.format ?? "COMPACT DISC",
-      country: musicBrainz?.country,
-      tags: lastFmTags.length > 0 ? lastFmTags : spotifyAlbum?.genres ?? [],
-    };
-
-    META_CACHE.set(id, { expiresAt: Date.now() + CACHE_TTL_MS, value: meta });
-    return NextResponse.json(meta);
   } catch {
-    const fallback: ReleaseMeta = { format: "COMPACT DISC", tags: [] };
-    META_CACHE.set(id, { expiresAt: Date.now() + CACHE_TTL_MS, value: fallback });
-    return NextResponse.json(fallback);
+    return NextResponse.json({ error: "NETWORK_ERROR" }, { status: 502, headers });
   }
 }

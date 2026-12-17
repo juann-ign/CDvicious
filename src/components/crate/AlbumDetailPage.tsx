@@ -29,6 +29,8 @@ interface AlbumDetailPageProps {
   initialPlayError?: string | null;
   playOnOpen?: boolean;
   suggestions?: RelatedAlbum[];
+  metadataStatus?: string;
+  onRetryMetadata?: () => void;
   onBrowseAlbum?: (album: AlbumItem) => void;
 }
 
@@ -77,7 +79,7 @@ export function StandaloneAlbumDetailPage(props: AlbumDetailPageProps) {
 }
 
 export function AlbumDetailPage({
-  album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false, suggestions = [], onBrowseAlbum,
+  album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false, suggestions = [], onBrowseAlbum, metadataStatus, onRetryMetadata,
 }: AlbumDetailPageProps) {
   const [isCaseOpen, setIsCaseOpen] = useState(Boolean(initialPlayError));
   const [isPlayPending, setIsPlayPending] = useState(false);
@@ -290,6 +292,7 @@ export function AlbumDetailPage({
                 {credit?.href && <> · <a href={credit.href} target="_blank" rel="noreferrer">{credit.provider}</a></>}
               </span>}
             </p>
+            {metadataStatus && <p className={styles.artist} role="status">{metadataStatus}{onRetryMetadata && <>{" "}<button type="button" className={styles.hardwareButton} onClick={onRetryMetadata}>Reintentar metadata</button></>}</p>}
           </div>
         </header>
         <div className={styles.caseStage}>
