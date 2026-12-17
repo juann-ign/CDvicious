@@ -37,7 +37,7 @@ function fmt(ms: number) {
 }
 
 export function JewelCasePresentation({ album, open, onOpen, onClose, onClosed, onOpened, disabled = false, active = true, hideDisc = false, discRef, variant = "modal", artwork = "cover" }: JewelCasePresentationProps) {
-  const { tracks, loading, error: tracksError, errorMessage, canRetry, retry: retryTracks } = useAlbumTracks(album.id, open);
+  const { tracks, loading, error: tracksError, errorMessage, canRetry, retry: retryTracks } = useAlbumTracks(album.id, open && !disabled);
   const [isCaseOpen, setCaseOpen] = useState(false);
   const [reverse, setReverse] = useState(false);
   const [inspecting, setInspecting] = useState(false);

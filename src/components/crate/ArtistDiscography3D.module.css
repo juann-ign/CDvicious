@@ -52,12 +52,8 @@
   display: grid;
   width: min(100%, 660px);
   margin: auto;
-  padding: 3px;
-  border: 1px solid #607468;
-  background: linear-gradient(#c1cbc5, #9aa9a1);
-  box-shadow: inset 0 1px #edf4ebaa, 0 3px 7px #20342726;
 }
-.transport { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; min-width: 0; }
+.transport { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; min-width: 0; }
 .step, .actions button {
   border: 1px solid #617467;
   border-radius: 0;

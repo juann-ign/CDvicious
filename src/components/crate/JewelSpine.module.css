@@ -49,7 +49,32 @@
   border-radius: 2px;
 }
 
-.front { overflow: hidden; }
+.case .front {
+  overflow: hidden;
+  border-radius: 1px;
+  border-top-color: #c8d7cc;
+  box-shadow: none;
+}
+
+/* The narrow perspective turns fine parallel ribs into a jagged line.
+   On the shelf, one continuous bevel reads as clear acrylic. */
+.case :is(.outerRim, .bottomRim)::before {
+  background: linear-gradient(180deg, #f1f7ed55, transparent 55%, #5f786947);
+}
+
+.case :is(.outerRim, .bottomRim)::after {
+  box-shadow: none;
+  opacity: .7;
+}
+
+.case .lid {
+  border-top-color: transparent;
+  box-shadow: none;
+}
+
+.case .topRim { border: 0; }
+.case .topRim::before,
+.case .topRim::after { content: none; }
 
 .cover {
   position: absolute;

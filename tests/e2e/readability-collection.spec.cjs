@@ -51,7 +51,7 @@ test("Colección normal: búsqueda sin tildes, cuatro filtros y chips removibles
   await expect(cards(page)).toHaveCount(1);
   expect(await ids(page)).toEqual(["demo-vertice-album-0"]);
   await expect(cards(page)).toContainText("Vértice Magnético");
-  await expect(cards(page)).toContainText("1994");
+  await expect(cards(page)).not.toContainText("1994");
   await expect(collection(page).getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
   await expect(collection(page).locator('[aria-label="Filtros activos"] button')).toHaveCount(5);
   await collection(page).getByRole("button", { name: "Quitar género: electronic", exact: true }).click();

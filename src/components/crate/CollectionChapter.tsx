@@ -7,7 +7,6 @@ import { useArtistGenres } from "@/hooks/useArtistGenres";
 import {
   loadCollection,
   loadCollectionGenres,
-  syncCollectionAuth,
   useCollectionCache,
 } from "@/lib/collectionClient";
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
@@ -23,6 +22,8 @@ import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
 import { exactAlbumSearch, normalizeSearchText } from "@/lib/searchText";
+import { scheduleAfterPaint } from "@/lib/scheduleAfterPaint";
+import { getPlaybackState, subscribePlaybackState } from "@/lib/playbackSnapshotCoordinator";
 
 const ArtistDiscography3D = dynamic(
   () => import("./ArtistDiscography3D").then((module) => module.ArtistDiscography3D),
@@ -114,7 +115,6 @@ export function CollectionChapter() {
   }, [collectionWait, genresWait]);
 
   useEffect(() => {
-    syncCollectionAuth(authenticated);
     if (authenticated === false) setVerification(null);
   }, [authenticated]);
 
@@ -205,9 +205,28 @@ export function CollectionChapter() {
   // Metadata enrichment never blocks the album grid or depends on a button.
   // The shared cache deduplicates requests and rejects stale auth generations.
   useEffect(() => {
-    if (isActiveChapter && authenticated === true && cachedAlbums && genresState === "idle") {
-      void loadCollectionGenres(authenticated)?.catch(() => undefined);
-    }
+    if (!isActiveChapter || authenticated !== true || !cachedAlbums || genresState !== "idle") return;
+    const root = chapterRef.current?.closest<HTMLElement>("[data-rail-ready]");
+    if (!root) return;
+    let cancel = () => {};
+    let busy = getPlaybackState().busy;
+    const schedule = () => {
+      cancel();
+      if (busy || root.dataset.chapter !== "3" || root.dataset.railMoving === "true" || root.dataset.albumDetailOpen === "true") return;
+      cancel = scheduleAfterPaint(() => {
+        void loadCollectionGenres(authenticated)?.catch(() => undefined);
+      });
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-chapter", "data-rail-moving", "data-album-detail-open"] });
+    const unsubscribe = subscribePlaybackState(() => {
+      const next = getPlaybackState().busy;
+      if (next === busy) return;
+      busy = next;
+      schedule();
+    });
+    schedule();
+    return () => { unsubscribe(); observer.disconnect(); cancel(); };
   }, [authenticated, cachedAlbums, genresState, isActiveChapter]);
 
   const pickedGenres = useMemo(() => normalizeGenres([...(artist?.genres ?? []), ...artistGenres.genres]),
@@ -322,7 +341,9 @@ export function CollectionChapter() {
   const indexById = useMemo(() => new Map(filtered.map(({ id }, index) => [id, index])), [filtered]);
   const renderedAlbums = [];
   if (layout.rows && layout.columns) {
-    const overscan = layout.columns * layout.rows * 2;
+    // A full adjacent page covers pagination and drag without eagerly mounting
+    // the second neighboring page on either side of the viewport.
+    const overscan = pageSize;
     const from = Math.max(0, start * layout.rows - overscan);
     const through = Math.min(filtered.length, (start + layout.columns) * layout.rows + overscan);
     const pinned = anchorIdRef.current ? indexById.get(anchorIdRef.current) : undefined;
@@ -419,8 +440,7 @@ export function CollectionChapter() {
       <div className={styles.controls} data-discography={exploringArtist}>
       {artist ? <header className={styles.discographyHeader}>
         <button type="button" className={styles.pageButton} onClick={returnToCollection}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m7 3-5 5 5 5M2 8h12"/></svg> Volver a Colección</button>
-        <h2 className={styles.discographyTitle}>Discografía</h2>
-        <p>{artist.name}</p>
+        <h2 className={styles.discographyTitle} title={artist.name}>{artist.name}</h2>
       </header> : <div className={styles.collectionHeading}>
         <h2 ref={gridHeading} tabIndex={-1} className={localActive ? styles.srOnly : styles.title}>
           {localActive ? "Tu colección" : "Resultados"}
@@ -572,6 +592,7 @@ export function CollectionChapter() {
               const outside = slot < start || slot >= start + layout.columns;
               return <JewelCaseFront key={album.id} album={album} presentation="collection"
                 activation="double" tabIndex={outside ? -1 : 0}
+                artworkPriority={outside || !isActiveChapter ? "low" : index < start * layout.rows + 2 ? "high" : "auto"}
                 gridColumn={slot + 1} gridRow={index % layout.rows + 1}
                 onSelect={selectCard} />;
             })}

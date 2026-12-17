@@ -53,7 +53,10 @@ function errorMessage(status: number) {
   return "No se pudieron consultar los datos de Spotify. Podés reintentar.";
 }
 async function fetchCollection(includeGenres: boolean, retry = false) {
-  const response = await fetch(`/api/collection?includeGenres=${includeGenres ? "1" : "0"}${retry ? "&retry=1" : ""}`, { cache: "no-store" });
+  const response = await fetch(`/api/collection?includeGenres=${includeGenres ? "1" : "0"}${retry ? "&retry=1" : ""}`, {
+    cache: "no-store",
+    priority: includeGenres && !retry ? "low" : "auto",
+  });
   const retryAt = retryTime(response.headers.get("Retry-After"));
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; reason?: string } | null;

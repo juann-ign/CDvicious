@@ -25,13 +25,17 @@ export function artistShelfLayout(count: number, width: number, slotWidth: numbe
   const overscan = visualOverflow + 12;
   const naturalWidth = count * slotWidth + Math.max(0, count - 1) * ARTIST_SHELF_GAP;
   const fit = count <= 1 || naturalWidth + overscan * 2 <= width;
-  const pitch = fit ? slotWidth + ARTIST_SHELF_GAP : Math.max(slotWidth + ARTIST_SHELF_GAP, (width - overscan * 2) / 6.5);
+  const packed = startAt === "leading";
+  const pitch = fit || packed ? slotWidth + ARTIST_SHELF_GAP : Math.max(slotWidth + ARTIST_SHELF_GAP, (width - overscan * 2) / 6.5);
+  const reentryLength = width + slotWidth + overscan * 2 + speed * ARTIST_SHELF_REENTRY_SECONDS;
   return {
     count, width, slotWidth, visualOverflow, visualLeft, startAt, speed, overscan, pitch, fit,
     inset: fit ? Math.max(0, (width - naturalWidth) / 2) : overscan,
     // A recycled node is already fully out at both ends. Near capacity, the
     // first edition waits off the right edge for two seconds after it exits.
-    length: fit ? 0 : Math.max(count * pitch + overscan * 2, width + slotWidth + overscan * 2 + speed * ARTIST_SHELF_REENTRY_SECONDS),
+    length: fit ? 0 : packed
+      ? Math.max(count, Math.ceil(reentryLength / pitch)) * pitch
+      : Math.max(count * pitch + overscan * 2, reentryLength),
   };
 }
 

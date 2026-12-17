@@ -66,7 +66,7 @@ test("la grilla compacta mide filas completas sin scroll y conserva el ancla al 
     assert.ok(layout.gap >= 20);
     assert.ok(layout.columns * layout.caseWidth + (layout.columns - 1) * layout.gap <= width + .01);
     assert.ok(layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap + layout.padding * 2 <= height + .01);
-    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 49)) < .01);
+    assert.ok(Math.abs(layout.cardHeight - (layout.caseWidth / 1.08 + 39)) < .01);
     assert.ok(layout.caseWidth >= 100 && layout.caseWidth <= 164);
   }
   assert.ok(collectionLayout(1872, 812).caseWidth > 118);
@@ -91,7 +91,7 @@ test("menos altura disponible reduce filas y conserva el disco enfocado en una p
 
 test("si no entra una caja legible completa la capacidad es cero y el ancla sigue siendo segura", () => {
   const { collectionLayout, pageForAnchor } = load("src/lib/collectionLayout.ts");
-  const oneCardFrameHeight = 100 / 1.08 + 49 + 6;
+  const oneCardFrameHeight = 100 / 1.08 + 39 + 24;
   for (const [width, height] of [[1232, oneCardFrameHeight - .01], [99.99, 490], [0, 0], [Number.NaN, Number.POSITIVE_INFINITY]]) {
     const value = collectionLayout(width, height);
     assert.ok(Number.isFinite(value.caseWidth));

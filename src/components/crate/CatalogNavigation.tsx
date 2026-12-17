@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
 import { useCatalogSearch } from "@/hooks/useCatalogSearch";
+import { syncCollectionAuth } from "@/lib/collectionClient";
 import type { ArtistItem } from "@/types/artist";
 import type { AlbumItem } from "@/types/crate";
 
@@ -38,6 +39,7 @@ export function CatalogNavigation({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    syncCollectionAuth(authenticated);
     if (authenticated === false) changeQuery("");
   }, [authenticated, changeQuery]);
 

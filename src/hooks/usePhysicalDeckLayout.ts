@@ -77,7 +77,10 @@ export function usePhysicalDeckLayout(viewport: RefObject<HTMLDivElement | null>
       body.style.setProperty("--split-open-sy", String(split.open.scaleY));
       body.style.setProperty("--split-rotation", `${split.rotation}deg`);
       if (overlay) {
-        const listening = fitListeningStereoDeck(closed, w, h);
+        // The listening pose only opens with the footer hidden. Recover part
+        // of its reserve on tall displays and leave room for device notices.
+        const bottomAllowance = Math.max(0, Math.min(42, (h - 620) * .24, window.innerHeight - frameRect.bottom - 48));
+        const listening = fitListeningStereoDeck(closed, w, h, bottomAllowance);
         for (const [name, pair] of [["deck", stereo.speakers], ["split", splitStereo.speakers], ["listen", listening.speakers]] as const) {
           frame.style.setProperty(`--speaker-${name}-height`, `${pair.height}px`);
           frame.style.setProperty(`--speaker-${name}-left-x`, `${pair.leftX}px`);

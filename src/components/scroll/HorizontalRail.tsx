@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { CollectionChapter } from "@/components/crate/CollectionChapter";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CatalogNavigation } from "@/components/crate/CatalogNavigation";
-import { CrateChapter } from "@/components/crate/CrateChapter";
 import { AlbumDetailHost, AlbumDetailNavigation } from "@/components/crate/AlbumDetailNavigation";
-import { MixtapeChapter } from "@/components/crate/MixtapeChapter";
 import { ChapterNavigation } from "./ChapterNavigation";
 import { DeckPinnedLayer } from "./DeckPinnedLayer";
 import { RailProvider } from "./RailContext";
@@ -13,6 +11,9 @@ import { RailEntryNavigation } from "./RailEntryNavigation";
 import styles from "./HorizontalRail.module.css";
 
 const DESKTOP_QUERY = "(min-width: 761px)";
+const CollectionChapter = dynamic(() => import("@/components/crate/CollectionChapter").then(module => module.CollectionChapter), { ssr: false });
+const CrateChapter = dynamic(() => import("@/components/crate/CrateChapter").then(module => module.CrateChapter), { ssr: false });
+const MixtapeChapter = dynamic(() => import("@/components/crate/MixtapeChapter").then(module => module.MixtapeChapter), { ssr: false });
 
 const PANELS = [
   { id: "deck", label: "Deck" },
@@ -34,6 +35,29 @@ function useIsDesktop() {
   }, []);
 
   return isDesktop;
+}
+
+function ChapterContent({ index, children }: { index: number; children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  const [visited, setVisited] = useState(false);
+
+  useEffect(() => {
+    if (visited) return;
+    const root = content.current?.closest<HTMLElement>("[data-rail-ready]");
+    if (!root) return;
+    const observer = new MutationObserver(check);
+    function check() {
+      if (root?.dataset.chapter !== String(index) || root.dataset.railMoving === "true") return;
+      observer.disconnect();
+      setVisited(true);
+    }
+    observer.observe(root, { attributes: true, attributeFilter: ["data-chapter", "data-rail-moving"] });
+    check();
+    return () => observer.disconnect();
+  }, [index, visited]);
+
+  // Keep a visited panel mounted so browsing and queue state survive a jump.
+  return <div ref={content} className={styles.chapterContent}>{visited ? children : null}</div>;
 }
 
 export function HorizontalRail({ fallback }: { fallback: ReactNode }) {
@@ -63,27 +87,27 @@ export function HorizontalRail({ fallback }: { fallback: ReactNode }) {
         className={styles.panel + " " + styles.panelChapter}
         aria-label="La Batea"
       >
-        <div className={styles.chapterContent}>
+        <ChapterContent index={2}>
           <CrateChapter />
-        </div>
+        </ChapterContent>
       </section>
 
       <section
         className={styles.panel + " " + styles.panelChapter}
         aria-label="La Colección"
       >
-        <div className={styles.chapterContent}>
+        <ChapterContent index={3}>
           <CollectionChapter />
-        </div>
+        </ChapterContent>
       </section>
 
       <section
         className={styles.panel + " " + styles.panelChapter}
         aria-label="Mixtape Lab"
       >
-        <div className={styles.chapterContent}>
+        <ChapterContent index={4}>
           <MixtapeChapter />
-        </div>
+        </ChapterContent>
       </section>
     </RailProvider>
     </CatalogNavigation>

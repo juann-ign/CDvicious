@@ -200,5 +200,7 @@ test("Next listen fills the opening shelf from its leading edge without wrapping
   const offset = artistShelfInitialOffset(layout);
   assert.ok(!layout.fit);
   assert.equal(artistShelfPosition(0, offset, layout, true) + layout.visualLeft, 24);
+  assert.equal(artistShelfPosition(1, offset, layout, true) - artistShelfPosition(0, offset, layout, true), 100);
+  assert.equal(layout.length % layout.pitch, 0);
   assert.ok(artistShelfPosition(17, offset, layout, true) > layout.width);
 });

@@ -118,14 +118,14 @@ test("Deck stereo cabinets preserve the physical foreground; only the cones move
   expect(Math.max(...split.map(sample => sample.cones[0])) - Math.min(...split.map(sample => sample.cones[0]))).toBeGreaterThan(.035);
   await go(page, "Deck", 0);
   expect(await speakers(page).evaluate(root => root === window.__persistentSpeakerPair)).toBe(true);
-  await page.getByRole("button", { name: "Next listen", exact: true }).click();
+  await page.getByRole("button", { name: "En sintonía", exact: true }).click();
   await expect(page.locator("[data-rail-overlay]")).toHaveAttribute("data-next-listen-motion", "false");
   await expect(speakers(page)).toHaveAttribute("data-speakers-visible", "true");
   await expect(speakers(page)).toHaveAttribute("data-speaker-motion", "playing");
   expect(await speakers(page).evaluate(root => root === window.__persistentSpeakerPair)).toBe(true);
   const listening = await sampleCones(page, 1800);
   expect(Math.max(...listening.map(sample => sample.cones[0])) - Math.min(...listening.map(sample => sample.cones[0]))).toBeGreaterThan(.035);
-  await page.getByRole("button", { name: "Next listen", exact: true }).click();
+  await page.getByRole("button", { name: "En sintonía", exact: true }).click();
   await expect(page.locator("[data-rail-overlay]")).toHaveAttribute("data-next-listen-motion", "false");
   await expect(speakers(page)).toHaveAttribute("data-speakers-visible", "true");
   await expect(speaker(page, "left")).toBeVisible();

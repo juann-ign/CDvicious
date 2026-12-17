@@ -59,7 +59,7 @@ export function JewelSpine({
             <span className={material.bookletMold} data-jewel-detail="booklet-mold" />
           </span>
           <span className={`${styles.hinge} ${material.hinge}`} />
-          <span className={material.lid} />
+          <span className={`${styles.lid} ${material.lid}`} />
         </span>
         <span className={styles.spineFace} />
         <span className={`${styles.topRim} ${material.rimHorizontal}`} />

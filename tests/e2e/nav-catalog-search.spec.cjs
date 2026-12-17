@@ -124,7 +124,7 @@ test("fixture catalog: dropdown keeps distinct editions, cover and year; externa
   await detail.getByRole("button", { name: "Volver", exact: true }).click();
   await expect(grid(page)).toHaveCount(1);
   await expect(grid(page)).toHaveAttribute("data-collection-album-id", "fixture-gulp-reedition");
-  await expect(grid(page)).toContainText("2024");
+  await expect(grid(page)).not.toContainText("2024");
   await expect(grid(page)).toBeFocused();
   await input(page).fill("gulp");
   await expect(choices).toHaveCount(2);

@@ -1,11 +1,11 @@
 // Fit complete rows and use excess room for larger acrylic cases.
 export function collectionLayout(width: number, height: number) {
   const gap = 22;
-  const rowGap = 9;
-  const padding = 3;
+  const rowGap = 16;
+  const padding = 12;
   const minimumWidth = 100;
   const caseRatio = 1.08;
-  const detailsHeight = 49;
+  const detailsHeight = 39;
   const frameWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
   const availableHeight = Number.isFinite(height) ? Math.max(0, height - 2 * padding) : 0;
   const fitsWidth = frameWidth >= minimumWidth;
