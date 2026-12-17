@@ -22,6 +22,7 @@ interface CrateShelfProps {
   autoSpeed?: number;
   startAt?: "center" | "leading";
   heading?: ReactNode;
+  explanations?: Record<string, string>;
 }
 
 type ShelfProps = CrateShelfProps & { active: boolean; chapterIndex: number; label: string };
@@ -112,7 +113,7 @@ function OrderedShelf(props: ShelfProps) {
 }
 
 function ShelfView({
-  albums, onSelect, active, chapterIndex, className, label, mode, heading,
+  albums, onSelect, active, chapterIndex, className, label, mode, heading, explanations,
   motion, interaction, firstCopyRef,
 }: ShelfProps & {
   mode: "loop" | "ordered";
@@ -146,6 +147,7 @@ function ShelfView({
 
   const cases = albums.map((album, index) => (
     <JewelSpine key={album.id} albumId={album.id} title={album.name}
+      explanation={explanations?.[album.id]}
       artist={album.artists.map((artist) => artist.name).join(", ")} coverUrl={album.images[0]?.url ?? ""}
       tilt={(index % 5 - 2) * .8}
       onSelect={(origin) => {
@@ -230,7 +232,8 @@ function ShelfView({
       </div>}
       {hover && active && (
         <JewelFlyout title={hover.album.name} artist={hover.album.artists.map((artist) => artist.name).join(", ")}
-          coverUrl={hover.album.images[0]?.url ?? ""} year={hover.album.release_date?.slice(0, 4)} anchor={hover.anchor} />
+          coverUrl={hover.album.images[0]?.url ?? ""} year={hover.album.release_date?.slice(0, 4)} anchor={hover.anchor}
+          explanation={explanations?.[hover.album.id]} />
       )}
     </div>
   );

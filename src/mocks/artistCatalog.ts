@@ -1,5 +1,6 @@
 import type { ArtistItem, ArtistRelease, ReleaseGroup } from "@/types/artist";
 import mockCollection from "@/mocks/collection.json";
+import { artistIdentity } from "@/lib/artistIdentity";
 
 export const mockArtists: ArtistItem[] = [
   { id: "demo-vertice", name: "Vértice Magnético", images: [], genres: ["indie", "electronic"] },
@@ -8,20 +9,14 @@ export const mockArtists: ArtistItem[] = [
   { id: "demo-empty", name: "Archivo sin editar", images: [], genres: [] },
   { id: "demo-inerciales", name: "Los Inerciales", images: [], genres: ["post-punk", "rock"] },
 ];
-const collectionArtists: Record<string, string> = {
-  "mock-artist-01": "demo-vertice",
-  "mock-artist-02": "demo-satelite",
-  "mock-artist-03": "demo-inerciales",
-};
-
 export function mockArtistGenres(artistId: string): string[] | undefined {
-  return mockArtists.find((artist) => artist.id === (collectionArtists[artistId] ?? artistId))?.genres;
+  return mockArtists.find((artist) => artist.id === artistIdentity(artistId))?.genres;
 }
 const titles = ["Campo magnético", "Frecuencia cero", "Órbita interior", "Luz residual", "Memoria de plata", "Ruido blanco", "Lado nocturno", "Circuitos", "Otra frecuencia", "Transmisión", "Señal abierta", "Última órbita"];
 const savedArtwork = new Map(mockCollection.map(({ id, images }) => [id, images]));
 
 export function mockArtistReleases(artistId: string, group: ReleaseGroup): ArtistRelease[] {
-  const canonicalId = collectionArtists[artistId] ?? artistId;
+  const canonicalId = artistIdentity(artistId);
   const artist = mockArtists.find((item) => item.id === canonicalId);
   if (!artist || artist.id === "demo-empty") return [];
   const count = group === "album" ? 27 : group === "single" ? 13 : 3;
@@ -36,12 +31,12 @@ export function mockArtistReleases(artistId: string, group: ReleaseGroup): Artis
       album_type: group, album_group: group,
       images: index === 8 ? [] : savedArtwork.get(id) ?? [{ url: `/images/discography/releases/${group}-${index}.webp`, width: 480, height: 480 }],
       artworkSource: "demo", label: "CDvicious · catálogo ficticio de prueba",
-      genres: artist.genres,
+      genres: canonicalId === "demo-vertice" || canonicalId === "demo-satelite" ? [...(artist.genres ?? []), "synth-pop"] : artist.genres,
     };
   });
   // Collection keeps its original artist IDs. Its entry point also exposes the
   // saved edition, without changing the established paginated demo catalogs.
-  if (group === "album" && collectionArtists[artistId]) {
+  if (group === "album" && canonicalId !== artistId) {
     const saved = mockCollection.filter((album) => album.artists.some((item) => item.id === artistId));
     return [...saved.map((album): ArtistRelease => ({ ...album, album_type: "album", album_group: "album", artworkSource: "demo" })), ...releases];
   }

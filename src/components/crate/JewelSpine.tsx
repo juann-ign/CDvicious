@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import styles from "./JewelSpine.module.css";
 import material from "./JewelCaseMaterial.module.css";
 
@@ -9,6 +9,7 @@ interface JewelSpineProps {
   title: string;
   artist: string;
   coverUrl: string;
+  explanation?: string;
   tilt: number;
   onSelect: (origin: HTMLButtonElement) => void;
   onHover?: (rect: DOMRect | null, anchor?: HTMLButtonElement) => void;
@@ -25,10 +26,12 @@ export function JewelSpine({
   title,
   artist,
   coverUrl,
+  explanation,
   tilt,
   onSelect,
   onHover,
 }: JewelSpineProps) {
+  const description = useId();
   const numberedCover = process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1"
     ? coverUrl.match(/^\/images\/mock-albums\/(\d{2})\.png$/) : null;
   const ink = numberedCover ? DEMO_INKS[(Number(numberedCover[1]) - 1) % DEMO_INKS.length] : null;
@@ -49,9 +52,12 @@ export function JewelSpine({
       onFocus={(event) => onHover?.(event.currentTarget.getBoundingClientRect(), event.currentTarget)}
       onBlur={() => onHover?.(null)}
       aria-label={`${artist} — ${title}`}
+      aria-describedby={explanation ? description : undefined}
+      data-match-explanation={explanation}
       title={title}
       data-batea-album-id={albumId}
     >
+      {explanation && <span id={description} hidden>{explanation}</span>}
       <span className={styles.case} aria-hidden="true">
         <span className={styles.rear} />
         <span className={`${styles.front} ${material.face}`}>

@@ -10,10 +10,11 @@ interface JewelFlyoutProps {
   artist: string;
   coverUrl: string;
   year?: string;
+  explanation?: string;
   anchor: HTMLButtonElement;
 }
 
-export function JewelFlyout({ title, artist, coverUrl, year, anchor }: JewelFlyoutProps) {
+export function JewelFlyout({ title, artist, coverUrl, year, anchor, explanation }: JewelFlyoutProps) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const flyout = ref.current;
@@ -60,6 +61,7 @@ export function JewelFlyout({ title, artist, coverUrl, year, anchor }: JewelFlyo
           <p className={styles.title}>{title}</p>
           <p className={styles.artist}>{artist}</p>
           {year && <time className={styles.year} dateTime={year}>{year}</time>}
+          {explanation && <p className={styles.artist}>{explanation}</p>}
         </div>
       </div>
     </div>,

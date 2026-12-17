@@ -1,5 +1,7 @@
 import type { AlbumItem } from "@/types/crate";
 import { genreFamilies, hasEditionGenres, musicalAlbumKey, normalizeGenres } from "./collectionFilters";
+import { verifiedReleaseKey } from "./albumMetadata";
+import { artistIdentity } from "./artistIdentity";
 
 export type RelatedAlbum = {
   album: AlbumItem;
@@ -9,6 +11,32 @@ export type RelatedAlbum = {
 };
 
 const broadGenres = new Set(["rock", "pop", "indie", "hip hop", "jazz", "metal", "electronic", "experimental"]);
+
+export function relatedByAlbumGenre(seed: AlbumItem, library: readonly AlbumItem[]): RelatedAlbum[] {
+  if (!hasEditionGenres(seed)) return [];
+  const credits = new Set(seed.artists.map(({ id }) => artistIdentity(id)));
+  const styles = new Set(normalizeGenres(seed.genres).filter(genre => !broadGenres.has(genre)));
+  const equivalents = new Set([verifiedReleaseKey(seed)]);
+  const results: RelatedAlbum[] = [];
+  const ranked = library.flatMap(album => {
+    if (!hasEditionGenres(album) || album.artists.some(({ id }) => credits.has(artistIdentity(id)))) return [];
+    const genres = normalizeGenres(album.genres).filter(genre => styles.has(genre));
+    return genres.length ? [{ album, genres, match: "genre" as const, artistFallback: false }] : [];
+  }).sort((a, b) => b.genres.length - a.genres.length || a.album.id.localeCompare(b.album.id));
+  const counts = new Map<string, number>();
+  for (const result of ranked) {
+    const key = verifiedReleaseKey(result.album);
+    if (equivalents.has(key)) continue;
+    equivalents.add(key);
+    results.push(result);
+  }
+  return results.map(result => {
+    const artist = result.album.artists[0]?.id ?? result.album.id;
+    const position = counts.get(artist) ?? 0;
+    counts.set(artist, position + 1);
+    return { result, position };
+  }).sort((a, b) => a.position - b.position).map(({ result }) => result);
+}
 const liveOrCompilation = /(?:\(|\[|\s[-–:]\s)(?:en vivo|live|in concert|greatest hits|compilation|compilaci[oó]n)\b/i;
 
 export function relatedAlbums(selected: AlbumItem, albums: readonly AlbumItem[]): RelatedAlbum[] {

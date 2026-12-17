@@ -41,6 +41,18 @@
 
 .shelf [data-artist-shelf] { gap: 9px; max-width: none; }
 
+.tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+.tabs button, .shelf select {
+  min-height: 30px;
+  padding: 4px 10px;
+  color: var(--metal-ink);
+  border: 1px solid var(--metal-edge);
+  background: var(--metal-control);
+  font: var(--text-control) var(--font-ui);
+}
+.tabs button[aria-selected="true"] { background: #17231c; color: #d1ff90; }
+.scope { margin: 4px 0; color: var(--metal-ink); }
+
 .shelf [data-shelf-compact="true"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

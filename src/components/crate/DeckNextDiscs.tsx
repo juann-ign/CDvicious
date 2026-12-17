@@ -3,9 +3,13 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useRailActions } from "@/components/scroll/RailContext";
-import { bateaAlbums } from "@/lib/bateaAlbums";
 import { loadCollection, loadCollectionGenres, useCollectionCache } from "@/lib/collectionClient";
-import { relatedAlbums } from "@/lib/relatedAlbums";
+import { relatedByAlbumGenre } from "@/lib/relatedAlbums";
+import { bestAlbumMetadata, verifiedReleaseKey } from "@/lib/albumMetadata";
+import { hasEditionGenres } from "@/lib/collectionFilters";
+import { useAlbumMetadata } from "@/hooks/useAlbumMetadata";
+import { useArtistCatalog } from "@/hooks/useArtistCatalog";
+import { artistIdentity } from "@/lib/artistIdentity";
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
 import control from "@/components/DeckTrackSelector.module.css";
 import styles from "./DeckNextDiscs.module.css";
@@ -34,7 +38,7 @@ export function DeckNextListenButton({ open, disabled, panelId, buttonRef, onTog
           </g>
         </svg>
       </span>
-      <span>En sintonía</span>
+      <span>Más discos</span>
       <svg className={control.chevron} aria-hidden="true" width="10" height="12" viewBox="0 0 10 12" fill="none">
         <path d="M3 2.5 6.5 6 3 9.5" stroke="currentColor" strokeWidth="1.5" />
       </svg>
@@ -57,56 +61,87 @@ export function DeckNextDiscs({ open, mounted, panelId, chapterIndex, currentAlb
   const lock = useRef(Symbol("next-listen-drag")).current;
   const grab = useCallback(() => stop(lock), [lock, stop]);
   const release = useCallback(() => start(lock), [lock, start]);
-  const { albums, collectionState, collectionError, collectionRetryAt, genresState } = useCollectionCache();
+  const [tab, setTab] = useState<"same" | "other">("same");
+  const [credit, setCredit] = useState<{ seed?: string; id: string }>();
+  const { albums, collectionState, collectionError, genresState, genresError } = useCollectionCache();
   const currentAlbum = useMemo(() => albums?.find((album) => album.id === currentAlbumId), [albums, currentAlbumId]);
-  const [now, setNow] = useState(Date.now);
-  const retryWait = Math.max(0, Math.ceil((collectionRetryAt - now) / 1000));
-
+  const metadata = useAlbumMetadata(currentAlbumId, open && (!currentAlbum || !hasEditionGenres(currentAlbum)));
+  const seed = currentAlbum ? bestAlbumMetadata(currentAlbum, metadata.data?.album) : metadata.data?.album;
+  const chosenArtist = seed?.artists.find(({ id }) => credit?.seed === currentAlbumId && credit?.id === id) ?? seed?.artists[0];
+  const catalog = useArtistCatalog(chosenArtist?.id, "album", open && tab === "same");
   useEffect(() => {
-    if (open && collectionState === "idle" && !albums) void loadCollection(true)?.catch(() => undefined);
-  }, [albums, collectionState, open]);
-
-  useEffect(() => {
-    if (open && currentAlbum && genresState === "idle") void loadCollectionGenres(true)?.catch(() => undefined);
-  }, [currentAlbum, genresState, open]);
-
-  useEffect(() => {
-    if (!open || !retryWait) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [open, retryWait]);
+    if (!open || tab !== "other") return;
+    if (collectionState === "idle") void loadCollection(true)?.catch(() => undefined);
+    else if (albums && genresState === "idle") void loadCollectionGenres(true)?.catch(() => undefined);
+  }, [albums, collectionState, genresState, open, tab]);
 
   useEffect(() => {
     if (!open) release();
   }, [open, release]);
 
+  const matches = useMemo(() => seed && albums && tab === "other" ? relatedByAlbumGenre(seed, albums) : [], [seed, albums, tab]);
   const discs = useMemo(() => {
-    if (!mounted || !albums) return [];
-    const shelf = bateaAlbums(albums);
-    const currentIndex = shelf.findIndex((album) => album.id === currentAlbumId);
-    const saved = currentIndex < 0 ? shelf : [...shelf.slice(currentIndex + 1), ...shelf.slice(0, currentIndex)];
-    const matches = currentAlbum ? relatedAlbums(currentAlbum, albums).map(({ album }) => album) : [];
-    const seen = new Set(matches.map(({ id }) => id));
-    return [...matches, ...saved.filter(({ id }) => !seen.has(id))].slice(0, shelf.length);
-  }, [albums, currentAlbum, currentAlbumId, mounted]);
-
-  const title = currentAlbumName
-    ? `Discos similares a ${currentAlbumName}`
-    : "Discos guardados para escuchar";
-  const heading = <h2 id={`${panelId}-title`} className={styles.heading} title={title}>{title}</h2>;
+    if (tab === "other") return matches.map(({ album }) => album);
+    if (!chosenArtist) return [];
+    const seen = new Set(seed ? [verifiedReleaseKey(seed)] : []);
+    return catalog.items.filter(album => {
+      const key = verifiedReleaseKey(album);
+      if (album.id === currentAlbumId || seen.has(key) || !album.artists.some(({ id }) => artistIdentity(id) === artistIdentity(chosenArtist.id))) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [catalog.items, chosenArtist, currentAlbumId, matches, seed, tab]);
+  const explanations = useMemo(() => Object.fromEntries(matches.map(({ album, genres }) =>
+    [album.id, `Comparten ${genres.join(", ")}`])), [matches]);
+  const status = !currentAlbumId ? "Reproducí un álbum para explorar más discos."
+    : metadata.loading && !seed ? "Buscando los créditos del álbum…"
+    : metadata.error && !seed ? "No se pudo resolver el álbum actual."
+    : tab === "same" ? catalog.error ? catalog.error.message : catalog.loading ? "Cargando discografía…"
+      : !discs.length ? "Este artista no tiene otros álbumes disponibles." : ""
+      : collectionError ? collectionError.message
+        : !albums || genresState === "loading" ? "Consultando tu colección…"
+          : !hasEditionGenres(seed) ? "El álbum actual no tiene géneros de álbum acreditados."
+            : !discs.length ? "No hay coincidencias de géneros específicos." : "";
+  const heading = <span id={`${panelId}-title`} className={styles.heading}>
+    {currentAlbumName ? `A partir de ${currentAlbumName}` : "Más discos"}
+  </span>;
 
   return <section className={styles.shelf} aria-labelledby={mounted ? `${panelId}-title` : undefined} id={panelId}
     aria-hidden={!open} inert={!open} data-next-listen-panel data-open={open} data-lenis-prevent>
-    {mounted && (discs.length ? <CrateShelf albums={discs} mode="ordered" startAt="leading" onSelect={openAlbum}
-      active={open} chapterIndex={chapterIndex} onGrabStart={grab} onGrabEnd={release} label="Páginas de En sintonía"
-      heading={heading} />
-      : <>{heading}{collectionState === "error" ? <div className={styles.message} role="alert">
-        <p>{collectionError?.message ?? "No se pudieron cargar tus discos."}</p>
-        {collectionError?.status === 401 ? <a href="/api/auth/login">Conectar Spotify</a> :
-          <button type="button" onClick={() => { setNow(Date.now()); void loadCollection(true)?.catch(() => undefined); }} disabled={retryWait > 0}>
-            {retryWait > 0 ? `Reintentar en ${retryWait} s` : "Reintentar"}
-          </button>}
+    {mounted && <>
+      <div className={styles.tabs} role="tablist" aria-label="Más discos" onKeyDown={event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "same" : event.key === "End" ? "other" : tab === "same" ? "other" : "same";
+        setTab(next);
+        event.currentTarget.querySelector<HTMLButtonElement>(`[data-kind="${next}"]`)?.focus();
+      }}>
+        {(["same", "other"] as const).map(kind => <button key={kind} type="button" role="tab" data-kind={kind}
+          id={`${panelId}-${kind}`} aria-controls={`${panelId}-results`} aria-selected={tab === kind}
+          tabIndex={tab === kind ? 0 : -1} onClick={() => setTab(kind)}>
+          {kind === "same" ? "Del mismo artista" : "De otros artistas"}
+        </button>)}
       </div>
-      : <p className={styles.message} role="status">{albums ? "No hay más discos guardados." : "Cargando tus discos…"}</p>}</>)}
+      <div role="tabpanel" id={`${panelId}-results`} aria-labelledby={`${panelId}-${tab}`}>
+        {tab === "same" && seed && seed.artists.length > 1 && <label>Artista{" "}<select value={chosenArtist?.id}
+          onChange={event => setCredit({ seed: currentAlbumId, id: event.target.value })}>
+          {seed.artists.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select></label>}
+        {tab === "other" && <p className={styles.scope}>Dentro de tu colección · {discs.length} coincidencias
+          {(genresState === "partial" || genresError) && " · Cobertura parcial"}</p>}
+        {discs.length > 0 ? <CrateShelf key={`${currentAlbumId}:${tab}:${chosenArtist?.id}`} albums={discs}
+          mode="ordered" startAt="leading" onSelect={openAlbum} explanations={explanations}
+          active={open} chapterIndex={chapterIndex} onGrabStart={grab} onGrabEnd={release} label="Páginas de Más discos"
+          heading={heading} /> : heading}
+        {status && <p className={styles.scope} role="status">{status}</p>}
+        {tab === "same" && catalog.error && <button type="button" onClick={catalog.retry}>Reintentar discografía</button>}
+        {tab === "other" && (collectionError || genresError) && <button type="button" onClick={() => {
+          const request = collectionError ? loadCollection(true) : loadCollectionGenres(true, true);
+          void request?.catch(() => undefined);
+        }}>Reintentar colección</button>}
+        {(metadata.error || metadata.data?.state === "partial" || metadata.data?.state === "unavailable") &&
+          <button type="button" onClick={metadata.retry}>Reintentar metadata</button>}
+      </div>
+    </>}
   </section>;
 }

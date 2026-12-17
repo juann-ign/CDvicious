@@ -142,7 +142,10 @@ test("el buscador del nav demo encuentra álbum, artista y consulta mixta dentro
   const library = run.load("src/mocks/collection.json");
   const byAlbum = await (await GET(catalogSearchRequest("Neon Rooms"))).json();
   assert.equal(byAlbum.kind, "album");
-  assert.deepEqual(byAlbum.albums[0], library.find(({ id }) => id === "mock-album-01"));
+  const { genreMetadata, ...release } = byAlbum.albums[0];
+  assert.deepEqual(release, library.find(({ id }) => id === "mock-album-01"));
+  assert.equal(genreMetadata.source, "demo");
+  assert.equal(genreMetadata.state, "complete");
   for (const name of ["Vértice Magnético", "Vertice", "Vert Mag"]) {
     const byArtist = await (await GET(catalogSearchRequest(name))).json();
     assert.equal(byArtist.kind, "artist");
@@ -158,6 +161,25 @@ test("el buscador del nav demo encuentra álbum, artista y consulta mixta dentro
 });
 
 const artistProfile = (id, name) => ({ id, name, images: [] });
+
+test("Más discos excluye créditos compartidos, géneros de artista y reediciones con la misma evidencia", () => {
+  const { relatedByAlbumGenre } = runtime().load("src/lib/relatedAlbums.ts");
+  const record = (id, artistId, genres, source = "wikidata-album", sourceId = id) => ({
+    ...album(id, "2018", id), artists: [{ id: artistId, name: "Nombre compartido" }], genres,
+    genreMetadata: { source, sourceId, state: "complete" },
+  });
+  const seed = record("outside-library", "artist-a", ["rock", "shoegaze"]);
+  seed.artists.push({ id: "artist-b", name: "Colaboración" });
+  const matches = relatedByAlbumGenre(seed, [
+    record("shared-a", "artist-a", ["shoegaze"]),
+    record("shared-b", "artist-b", ["shoegaze"]),
+    record("artist-only", "artist-c", ["shoegaze"], "spotify-artist"),
+    record("broad-only", "artist-c", ["rock"]),
+    record("distinct", "artist-d", ["shoegaze"], "wikidata-album", "Q100"),
+    record("reissue", "artist-d", ["shoegaze"], "wikidata-album", "Q100"),
+  ]);
+  assert.deepEqual(plain(matches.map(({ album, genres }) => [album.id, genres])), [["distinct", ["shoegaze"]]]);
+});
 
 test("el nav mantiene consultas amplias y reduce prefijos distintivos sin confundir homenajes ni ediciones", () => {
   const { catalogSearchMatches } = runtime().load("src/lib/catalogSearch.ts");
