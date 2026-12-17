@@ -19,6 +19,7 @@ interface SpotifyPlayerContextType {
   isReady: boolean;
   deviceId: string | null;
   authenticated: boolean | null;
+  sessionError?: boolean;
 }
 
 const SpotifyPlayerContext = createContext<SpotifyPlayerContextType>({
@@ -36,6 +37,7 @@ export function SpotifyPlayerProvider({ children }: { children: ReactNode }) {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [sessionError, setSessionError] = useState(false);
 
   useEffect(() => {
     if (mockPlayback) {
@@ -56,6 +58,7 @@ export function SpotifyPlayerProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (!active) return;
 
+        setSessionError(true);
         setAuthenticated(false);
         setToken(null);
       });
@@ -178,7 +181,7 @@ export function SpotifyPlayerProvider({ children }: { children: ReactNode }) {
 
   return (
     <SpotifyPlayerContext.Provider
-      value={{ player, isReady, deviceId, authenticated }}
+      value={{ player, isReady, deviceId, authenticated, sessionError }}
     >
       {children}
     </SpotifyPlayerContext.Provider>

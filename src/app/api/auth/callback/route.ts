@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     || process.env.SPOTIFY_REDIRECT_URI?.trim() || request.nextUrl.origin);
   const redirectHome = (error?: string) => {
     const destination = safeAuthReturn(request.cookies.get(AUTH_RETURN_COOKIE)?.value ?? null, homeUrl.origin);
-    const target = error ? new URL(homeUrl) : new URL(destination ?? "/?entry=collection", homeUrl);
+    const target = new URL(destination ?? (error ? "/" : "/?entry=collection"), homeUrl);
     if (error) target.searchParams.set("auth_error", error);
     const response = NextResponse.redirect(target);
     response.cookies.delete("sp_oauth_state");
@@ -23,6 +23,9 @@ export async function GET(request: NextRequest) {
     return response;
   };
 
+  if (state && state === storedState && searchParams.get("error") === "access_denied") {
+    return redirectHome("access_denied");
+  }
   if (!code || !state || state !== storedState) {
     return redirectHome("invalid_state");
   }

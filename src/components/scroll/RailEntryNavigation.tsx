@@ -17,18 +17,17 @@ export function RailEntryNavigation() {
   chapter.current = activeChapterIndex;
 
   useEffect(() => {
-    if (!isReady || consumed.current) return;
+    if (!isReady || authenticated !== true || consumed.current) return;
     consumed.current = true;
     const url = new URL(window.location.href);
-    const target = initialChapter(url.searchParams);
-    if (target === null) return;
+    const target = initialChapter(url.searchParams) ?? 3;
     // Use the existing rail action, including its immediate/reduced-motion
     // behavior. No clock, duration or playback ownership is replaced here.
     scrollToChapter(target, 0);
     url.searchParams.delete("entry");
     url.searchParams.delete("chapter");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [isReady, scrollToChapter]);
+  }, [authenticated, isReady, scrollToChapter]);
 
   useEffect(() => {
     if (authenticated !== true) return;

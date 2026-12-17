@@ -17,6 +17,7 @@ import { CrateTeaser } from "@/components/crate/CrateTeaser";
 import { useNowPlaying } from "@/hooks/useNowPlaying";
 import { useDominantColor } from "@/hooks/useDominantColor";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
+import { Welcome } from "@/components/Welcome";
 import type { AlbumItem } from "@/types/crate";
 import styles from "./page.module.css";
 
@@ -124,11 +125,15 @@ function HomeContent() {
 export default function Home() {
   return (
     <Suspense fallback={null}>
-      {RAIL_ENABLED ? (
-        <HorizontalRail fallback={<HomeContent />} />
-      ) : (
-        <HomeContent />
-      )}
+      <Entry />
     </Suspense>
   );
+}
+
+function Entry() {
+  const { authenticated, sessionError } = useSpotifyPlayer();
+  const [entered, setEntered] = useState(false);
+  useEffect(() => { if (authenticated === true) setEntered(true); }, [authenticated]);
+  if (authenticated !== true && !entered) return <Welcome checking={authenticated === null} sessionError={sessionError} />;
+  return RAIL_ENABLED ? <HorizontalRail fallback={<HomeContent />} /> : <HomeContent />;
 }
