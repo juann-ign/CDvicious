@@ -9,6 +9,7 @@ import type { AlbumItem } from "@/types/crate";
 type LaunchCallbacks = {
   sourceChapter?: number;
   onCaptured?: () => void;
+  onConfirmed?: () => void;
   onRecover: (message: string) => void;
 };
 
@@ -102,6 +103,7 @@ export function useDiscPlaybackLaunch<T extends AlbumItem>() {
       if (!mounted.current || activeRef.current !== current) return;
       current.settled = true;
       if (!result.success) { recover(result); return; }
+      current.callbacks.onConfirmed?.();
       if (current.visualDone) {
         activeRef.current = null;
         setPending(false);

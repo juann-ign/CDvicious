@@ -12,6 +12,8 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import type { AlbumItem } from "@/types/crate";
 import { JewelCasePresentation } from "./JewelCasePresentation";
+import { SpotifyAlbumCredit } from "@/components/SpotifyAlbumCredit";
+import { spotifyAlbumUrl } from "@/lib/spotifyArtwork";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
 import { createDiscPlaybackExecution, type StartPlayExecution } from "@/lib/discPlayback";
 import { captureDiscOrigin } from "@/lib/discFlightGeometry";
@@ -31,6 +33,8 @@ interface AlbumDetailPageProps {
   suggestions?: RelatedAlbum[];
   metadataStatus?: string;
   onRetryMetadata?: () => void;
+  queueState?: "added" | "available";
+  onAddToQueue?: () => void;
   onBrowseAlbum?: (album: AlbumItem) => void;
 }
 
@@ -79,7 +83,7 @@ export function StandaloneAlbumDetailPage(props: AlbumDetailPageProps) {
 }
 
 export function AlbumDetailPage({
-  album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false, suggestions = [], onBrowseAlbum, metadataStatus, onRetryMetadata,
+  album, onClose, onLoad, onPlay, initialPlayError = null, playOnOpen = false, suggestions = [], onBrowseAlbum, metadataStatus, onRetryMetadata, queueState, onAddToQueue,
 }: AlbumDetailPageProps) {
   const [isCaseOpen, setIsCaseOpen] = useState(Boolean(initialPlayError));
   const [isPlayPending, setIsPlayPending] = useState(false);
@@ -293,12 +297,13 @@ export function AlbumDetailPage({
               </span>}
             </p>
             {metadataStatus && <p className={styles.artist} role="status">{metadataStatus}{onRetryMetadata && <>{" "}<button type="button" className={styles.hardwareButton} onClick={onRetryMetadata}>Reintentar metadata</button></>}</p>}
+            <SpotifyAlbumCredit id={album.id} name={album.name} cover={album.images[0]?.url} />
           </div>
         </header>
         <div className={styles.caseStage}>
           <JewelCasePresentation album={album} open={isCaseOpen} onOpen={() => !busyRef.current && setIsCaseOpen(true)}
             onClose={closeCase} onOpened={handleOpened} onClosed={() => { hingeOpenRef.current = false; }}
-            disabled={busy} discRef={discRef} />
+            disabled={busy} discRef={discRef} artwork={spotifyAlbumUrl(album.id) ? "neutral" : "cover"} />
         </div>
         <footer className={styles.actionPanel}>
           <div className={styles.actions}>
@@ -310,6 +315,8 @@ export function AlbumDetailPage({
               <span aria-hidden="true">▶</span>
               {isOpeningForPlay ? "Abriendo caja…" : isPlayPending ? "Esperando a Spotify…" : "Reproducir álbum"}
             </button>
+            {queueState && <button className={styles.hardwareButton} type="button" onClick={onAddToQueue}
+              disabled={busy || queueState === "added"}>{queueState === "added" ? "En el Cargador" : "Agregar al Cargador"}</button>}
             {canSuggest && <button type="button" className={styles.hardwareButton}
               onClick={() => !busyRef.current && setShowSuggestions((open) => !open)} disabled={busy}
               aria-expanded={showSuggestions} aria-controls={suggestionsId}>Discos afines</button>}

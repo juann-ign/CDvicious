@@ -8,12 +8,13 @@ import { ChapterNavigation } from "./ChapterNavigation";
 import { DeckPinnedLayer } from "./DeckPinnedLayer";
 import { RailProvider } from "./RailContext";
 import { RailEntryNavigation } from "./RailEntryNavigation";
+import { AlbumQueueProvider } from "@/components/crate/AlbumQueue";
 import styles from "./HorizontalRail.module.css";
 
 const DESKTOP_QUERY = "(min-width: 761px)";
 const CollectionChapter = dynamic(() => import("@/components/crate/CollectionChapter").then(module => module.CollectionChapter), { ssr: false });
 const CrateChapter = dynamic(() => import("@/components/crate/CrateChapter").then(module => module.CrateChapter), { ssr: false });
-const MixtapeChapter = dynamic(() => import("@/components/crate/MixtapeChapter").then(module => module.MixtapeChapter), { ssr: false });
+const TunerChapter = dynamic(() => import("@/components/crate/TunerChapter").then(module => module.TunerChapter), { ssr: false });
 
 const PANELS = [
   { id: "deck", label: "Deck" },
@@ -67,7 +68,7 @@ export function HorizontalRail({ fallback }: { fallback: ReactNode }) {
     return <>{fallback}</>;
   }
 
-  return <AlbumDetailNavigation>
+  return <AlbumQueueProvider><AlbumDetailNavigation>
     <CatalogNavigation>
     <RailProvider
       overlay={<><DeckPinnedLayer /><AlbumDetailHost /></>}
@@ -103,13 +104,13 @@ export function HorizontalRail({ fallback }: { fallback: ReactNode }) {
 
       <section
         className={styles.panel + " " + styles.panelChapter}
-        aria-label="Mixtape Lab"
+        aria-label="Tuner"
       >
         <ChapterContent index={4}>
-          <MixtapeChapter />
+          <TunerChapter />
         </ChapterContent>
       </section>
     </RailProvider>
     </CatalogNavigation>
-  </AlbumDetailNavigation>;
+  </AlbumDetailNavigation></AlbumQueueProvider>;
 }

@@ -14,10 +14,11 @@ import type { AlbumItem } from "@/types/crate";
 import { AlbumDetailPage } from "./AlbumDetailPage";
 import { RailFlyingDisc } from "./RailFlyingDisc";
 import styles from "./AlbumDetailNavigation.module.css";
+import { useAlbumQueue } from "./AlbumQueue";
 
-type Selection = { album: AlbumItem; origin: HTMLElement; originAlbumId: string; sourceChapter: number; playOnOpen?: boolean; error?: string };
+type Selection = { album: AlbumItem; origin: HTMLElement; originAlbumId: string; sourceChapter: number; playOnOpen?: boolean; error?: string; onConfirmed?: () => void };
 type Actions = {
-  openAlbum: (album: AlbumItem, origin: HTMLElement, playOnOpen?: boolean) => void;
+  openAlbum: (album: AlbumItem, origin: HTMLElement, playOnOpen?: boolean, onConfirmed?: () => void) => void;
   browseAlbum: (album: AlbumItem) => void;
   closeAlbum: (restoreFocus?: boolean) => boolean;
   recoverAlbum: (selection: Selection, error: string) => void;
@@ -39,14 +40,14 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
     current.current = next;
     setSelection(next);
   }, []);
-  const openAlbum = useCallback((album: AlbumItem, origin: HTMLElement, playOnOpen = false) => {
+  const openAlbum = useCallback((album: AlbumItem, origin: HTMLElement, playOnOpen = false, onConfirmed?: () => void) => {
     if (current.current || getPlaybackState().busy) return;
-    select({ album, origin, originAlbumId: album.id, playOnOpen, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
+    select({ album, origin, originAlbumId: album.id, playOnOpen, onConfirmed, sourceChapter: Number(document.documentElement.dataset.chapter ?? 0) });
   }, [select]);
   const browseAlbum = useCallback((album: AlbumItem) => {
     const entry = current.current;
     if (!entry || getPlaybackState().busy) return;
-    select({ ...entry, album, playOnOpen: false, error: undefined });
+    select({ ...entry, album, playOnOpen: false, error: undefined, onConfirmed: undefined });
   }, [select]);
   const closeAlbum = useCallback((restoreFocus = true) => {
     const entry = current.current;
@@ -59,6 +60,7 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
       )].find((node) => !node.closest("[inert]") &&
         (node.dataset.collectionAlbumId ?? node.dataset.bateaAlbumId ?? node.dataset.albumId) === entry.originAlbumId);
       if (origin && !origin.closest("[inert]")) origin.focus({ preventScroll: true });
+      else if (entry.onConfirmed) document.querySelector<HTMLButtonElement>("[data-queue-trigger]")?.focus({ preventScroll: true });
     });
     return true;
   }, [select]);
@@ -72,6 +74,7 @@ export function AlbumDetailNavigation({ children }: { children: ReactNode }) {
 }
 
 export function AlbumDetailHost() {
+  const queue = useAlbumQueue();
   const selection = useContext(AlbumDetailSelection);
   const { browseAlbum, closeAlbum, recoverAlbum } = useAlbumDetailActions();
   const { albums } = useCollectionCache();
@@ -119,6 +122,8 @@ export function AlbumDetailHost() {
   return <>
     {selection && album && <div ref={host} className={styles.host} data-album-detail-host data-lenis-prevent>
       <AlbumDetailPage key={album.id} album={album} initialPlayError={selection.error} playOnOpen={selection.playOnOpen}
+        queueState={queue?.ready ? queue.albums.some(item => item.id === album.id) ? "added" : "available" : undefined}
+        onAddToQueue={() => queue?.add(album)}
         metadataStatus={metadata.loading ? "Consultando géneros…" : metadata.error ? "No se pudieron consultar los géneros." :
           metadata.data?.state === "ambiguous" ? "Hay datos contradictorios sobre este álbum." :
           metadata.data?.state === "partial" ? "Metadata parcial." : !album.genres?.length ? "Géneros sin informar." : undefined}
@@ -128,6 +133,7 @@ export function AlbumDetailHost() {
         onPlay={(origin, execution) => launch(selection.album, origin, execution, {
           sourceChapter: selection.sourceChapter,
           onCaptured: () => closeAlbum(false),
+          onConfirmed: selection.onConfirmed,
           onRecover: (message) => recoverAlbum(selection, message),
         })} />
     </div>}

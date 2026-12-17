@@ -3,6 +3,7 @@
 import { useRailActions, useRailNavigation } from "./RailContext";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
 import { UserProfileChip } from "@/components/UserProfileChip";
+import { AlbumQueuePanel } from "@/components/crate/AlbumQueue";
 import { useAlbumDetailActions } from "@/components/crate/AlbumDetailNavigation";
 import { useCatalogNavigation } from "@/components/crate/CatalogNavigation";
 import { NavCatalogSearch } from "@/components/NavCatalogSearch";
@@ -13,7 +14,7 @@ const CHAPTERS = [
   { label: "Split", shortLabel: "SPLIT" },
   { label: "Batea", shortLabel: "BATEA" },
   { label: "Colección", shortLabel: "COLECCIÓN" },
-  { label: "Mixtape Lab", shortLabel: "MIXTAPE" },
+  { label: "Tuner", shortLabel: "TUNER" },
 ];
 
 export function ChapterNavigation() {
@@ -79,6 +80,7 @@ export function ChapterNavigation() {
             <i aria-hidden="true" />
           </div>
         )}
+        {catalog.authenticated === true && <AlbumQueuePanel />}
         <div className={styles.profile}><UserProfileChip /></div>
       </div>
     </header>

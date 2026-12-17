@@ -1,9 +1,10 @@
-export const RAIL_CHAPTERS = ["deck", "split", "batea", "collection", "mixtape"] as const;
+export const RAIL_CHAPTERS = ["deck", "split", "batea", "collection", "tuner"] as const;
 export const AUTH_RETURN_COOKIE = "sp_oauth_return";
 export const SIGNED_IN_TAB_KEY = "cdvicious:signed-in-tab";
 
 export function chapterIndex(value: string | null): number | null {
   if (value === null) return null;
+  if (value === "mixtape") return 4;
   const named = RAIL_CHAPTERS.indexOf(value as typeof RAIL_CHAPTERS[number]);
   if (named >= 0) return named;
   return /^[0-4]$/.test(value) ? Number(value) : null;

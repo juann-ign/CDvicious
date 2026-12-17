@@ -294,6 +294,7 @@ export async function fetchUserProfile(accessToken: string) {
   return {
     displayName: data.display_name ?? "Usuario Spotify",
     avatarUrl: data.images?.[0]?.url ?? null,
+    accountKey: typeof data.id === "string" && data.id ? createHash("sha256").update(data.id).digest("hex") : undefined,
   };
 }
 

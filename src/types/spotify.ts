@@ -20,6 +20,7 @@ export interface NowPlayingResponse {
 }
 
 export interface UserProfile {
+  accountKey?: string;
   displayName: string;
   avatarUrl: string | null;
 }
