@@ -27,7 +27,7 @@ async function geometry(page) {
 
 async function openListeningView(page, chapter) {
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
-  const listing = await page.getByRole("button", { name: "Track listing", exact: true }).boundingBox();
+  const listing = await page.getByRole("button", { name: "Pistas", exact: true }).boundingBox();
   const next = await toggle(page).boundingBox();
   expect(Math.abs(next.y - listing.y)).toBeLessThan(1);
   await toggle(page).click();
@@ -126,7 +126,7 @@ test("Next listen opens the saved Batea below the same Deck, restores focus and 
   await hardware(page).evaluate((node) => { window.__listeningHardware = node; });
   await expect(shelf(page)).toBeHidden();
   await openListeningView(page, 0);
-  await expect(shelf(page).getByRole("heading")).toHaveText("Discos similares a Neon Rooms");
+  await expect(shelf(page).getByRole("heading")).toHaveText("A partir de Neon Rooms");
   expect((await expectAligned(page)).top).toBeLessThan(before.top);
   expect(await hardware(page).evaluate((node) => window.__listeningHardware === node)).toBe(true);
   const cases = await shelf(page).locator("[data-batea-album-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.bateaAlbumId));

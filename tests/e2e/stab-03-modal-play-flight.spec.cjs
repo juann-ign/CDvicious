@@ -285,7 +285,7 @@ test("Batea y Colección seleccionan álbum; Volver y Escape cierran la ficha y 
   await expect
     .poll(() => page.locator("html").getAttribute("data-chapter"), { timeout: 12_000 })
     .toBe("4");
-  await expect(chapterButton(page, "Mixtape Lab")).toHaveAttribute("aria-current", "location");
+  await expect(chapterButton(page, "Tuner")).toHaveAttribute("aria-current", "location");
 });
 
 // Out of scope for STAB-01 rail smoothness: the mocked Now Playing snapshot

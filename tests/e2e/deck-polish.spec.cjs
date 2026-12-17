@@ -137,7 +137,7 @@ test("polish: repeated circular grabs update continuously, keep cursor ownership
 test("polish: footer is actionable only in secondary chapters and preserves transport after returning to the physical front", async ({ page }) => {
   await ready(page);
   await expectFooterHidden(page);
-  for (const [chapter, index] of [["Batea", 2], ["Colección", 3], ["Mixtape Lab", 4]]) {
+  for (const [chapter, index] of [["Batea", 2], ["Colección", 3], ["Tuner", 4]]) {
     await go(page, chapter, index);
     await expect(footer(page)).toBeVisible();
     expect(await footer(page).evaluate((node) => Boolean(node.closest("[inert]")))).toBe(false);

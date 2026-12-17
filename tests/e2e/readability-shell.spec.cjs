@@ -108,7 +108,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
       expect(material.navBezel).toBe(material.bezel);
       for (const control of material.controls) { expect(control.size).toBe(14); expect(control.radius).toBe("0px"); expect(control.contained).toBe(true); }
       const initial = await playerGeometry(page);
-      for (const [chapter, index] of [["Deck", 0], ["Split", 1], ["Batea", 2], ["Colección", 3], ["Mixtape Lab", 4]]) {
+      for (const [chapter, index] of [["Deck", 0], ["Split", 1], ["Batea", 2], ["Colección", 3], ["Tuner", 4]]) {
         await go(page, chapter, index);
         if (index <= 1) await expectPhysicalFrontOnly(page);
         else {

@@ -17,7 +17,7 @@ test('menu reaches its timed destination on the first frame after a multi-second
     window.cancelAnimationFrame=id=>{held.delete(id);nativeCancel(id);};
     document.addEventListener('click',event=>{
       const label=event.target.closest?.('button')?.getAttribute('aria-label');
-      if(window.__clockGap.arm && label?.endsWith('Mixtape Lab')) {
+      if(window.__clockGap.arm && label?.endsWith('Tuner')) {
         window.__clockGap.hold=true;window.__clockGap.started=performance.now();
       }
     },true);
@@ -35,10 +35,10 @@ test('menu reaches its timed destination on the first frame after a multi-second
     });
   });
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?chapter=deck',{waitUntil:'domcontentloaded'});
   await expect(page.locator('[data-rail-ready="true"]')).toBeVisible({timeout:90000});
   await page.evaluate(()=>{window.__clockGap.arm=true;});
-  await page.getByRole('button',{name:/Mixtape Lab$/}).click();
+  await page.getByRole('button',{name:/Tuner$/}).click();
   // Menu duration for four chapters is 3.12s (max 3.25s). JS/timers continue
   // while the queued native RAF callbacks are withheld, without fake frames.
   await page.waitForTimeout(3600);
@@ -47,5 +47,5 @@ test('menu reaches its timed destination on the first frame after a multi-second
   expect(measurement.firstFrame.at-measurement.started).toBeGreaterThan(3500);
   expect(Math.abs(measurement.firstFrame.scroll-measurement.firstFrame.target)).toBeLessThan(2);
   expect(measurement.firstFrame.chapter).toBe('4');
-  await expect(page.getByRole('button',{name:/Mixtape Lab$/})).toHaveAttribute('aria-current','location');
+  await expect(page.getByRole('button',{name:/Tuner$/})).toHaveAttribute('aria-current','location');
 });

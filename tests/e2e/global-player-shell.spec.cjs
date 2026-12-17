@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const { findArtistEdition } = require("./support/b2-harness.cjs");
 
 const sizes = [[1280, 800], [1440, 900], [1920, 1080], [1280, 600]];
-const chapters = ["Deck", "Split", "Batea", "Colección", "Mixtape Lab"];
+const chapters = ["Deck", "Split", "Batea", "Colección", "Tuner"];
 const panels = (page) => page.locator("[data-rail-wrapper] > div > section");
 const player = (page) => page.locator("[data-global-player]");
 const display = (page) => page.getByTestId("deck-now-playing");

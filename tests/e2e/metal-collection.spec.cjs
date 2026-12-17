@@ -76,7 +76,7 @@ test('metal: resting controls meet contrast and keyboard focus stays visible; al
  await expect(metadata).toContainText(/Edici.n \d{4}/);
  expect(await metadata.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14);
  await page.screenshot({path:testInfo.outputPath('album-page-final.png')});await close.click();
- for(const [name,index] of [['Batea',2],['Mixtape Lab',4]]){
+ for(const [name,index] of [['Batea',2],['Tuner',4]]){
    await go(page,name,index);
    const chapter=page.locator('[data-rail-wrapper] > div > section').nth(index);
    if(index===2){

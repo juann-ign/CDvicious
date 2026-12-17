@@ -2,7 +2,7 @@ const { test, expect } = require("./support/qa-evidence.cjs");
 
 const RAIL_ENABLED = process.env.RAIL_FLAG === "1";
 const NAV_LABEL = "Navegación por capítulos";
-const CHAPTER_NAMES = ["Deck", "Split", "Batea", "Colección", "Mixtape Lab"];
+const CHAPTER_NAMES = ["Deck", "Split", "Batea", "Colección", "Tuner"];
 
 const navigation = (page) =>
   page.getByRole("navigation", { name: NAV_LABEL });
@@ -14,13 +14,14 @@ const panels = (page) => page.locator("[data-rail-wrapper] > div > section");
 
 async function openDesktop(page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?chapter=deck", { waitUntil: "domcontentloaded" });
   if (RAIL_ENABLED) {
     // HorizontalRail is loaded by a client-only dynamic import. CI can spend
     // several seconds hydrating the 3D scene before its navigation mounts.
     await expect(navigation(page)).toBeVisible({ timeout: 90_000 });
     await expect(panels(page)).toHaveCount(5, { timeout: 90_000 });
     await expect(page.locator('[data-rail-ready="true"]')).toBeVisible({ timeout: 90_000 });
+    await expect(chapterButton(page, "Deck")).toHaveAttribute("aria-current", "location");
   } else {
     await expect(page.locator("main")).toBeVisible();
   }
@@ -34,7 +35,7 @@ test("reduced-motion preference does not break direct chapter navigation", async
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openDesktop(page);
 
-  const fifth = chapterButton(page, "Mixtape Lab");
+  const fifth = chapterButton(page, "Tuner");
   await fifth.click();
   await expect(fifth).toHaveAttribute("aria-current", "location");
   await expect(panels(page).nth(4)).toHaveAttribute("data-chapter-active", "true");
@@ -205,7 +206,7 @@ test("long navigation visibly crosses every chapter and keeps the VFD unobstruct
     sample();
   });
 
-  const destination = chapterButton(page, "Mixtape Lab");
+  const destination = chapterButton(page, "Tuner");
   await destination.click();
   await expect(destination).toHaveAttribute("aria-current", "location", {
     timeout: 12_000,
@@ -228,7 +229,7 @@ test("long navigation visibly crosses every chapter and keeps the VFD unobstruct
     expect(Math.max(...positions), `El capítulo ${index} debe entrar desde la derecha`).toBeGreaterThan(20);
     expect(
       Math.min(...positions),
-      `El capítulo ${index} debe pasar hacia la izquierda antes de llegar a Mixtape Lab`,
+      `El capítulo ${index} debe pasar hacia la izquierda antes de llegar a Tuner`,
     ).toBeLessThan(-20);
   }
 
@@ -456,7 +457,7 @@ test("Batea marquee pauses during rail movement and resumes only when Batea sett
   }
 
   // A long jump must pass through Batea without running its decorative RAF loop.
-  await chapterButton(page, "Mixtape Lab").click();
+  await chapterButton(page, "Tuner").click();
   await expect(rail).toHaveAttribute("data-rail-moving", "true", { timeout: 3_000 });
   await expect(bateaMotion).toHaveAttribute("data-batea-animation-enabled", "false");
   await expect(panels(page).nth(4)).toHaveAttribute("data-chapter-active", "true");

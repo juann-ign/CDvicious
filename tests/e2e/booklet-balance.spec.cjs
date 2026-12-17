@@ -57,7 +57,7 @@ function assertFits(m, width, height, raised = false) {
 test("Split balances a moderately larger booklet with playing equipment and raised CD", async ({ page }, testInfo) => {
   await openRail(page);
   await go(page, "Split", 1);
-  await page.getByRole("button", { name: "Track listing", exact: true }).click();
+  await page.getByRole("button", { name: "Pistas", exact: true }).click();
   await page.getByRole("region", { name: "Pistas del álbum", exact: true }).getByRole("button", { name: /Mapa de azoteas/ }).click();
   const root = page.getByTestId("lyrics-booklet");
   await expect(page.getByTestId("deck-now-playing-track")).toHaveText("Mapa de azoteas");

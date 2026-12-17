@@ -4,7 +4,7 @@ const { openRail, booklet } = require("./support/b2-harness.cjs");
 test.use({ viewport: { width: 1440, height: 900 },
   launchOptions: { args: ["--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle"] } });
 
-const trigger = (page) => page.getByRole("button", { name: "Track listing", exact: true });
+const trigger = (page) => page.getByRole("button", { name: "Pistas", exact: true });
 const panel = (page) => page.getByRole("region", { name: "Pistas del álbum", exact: true });
 const track = (page, name) => panel(page).getByRole("button", { name });
 
@@ -25,7 +25,7 @@ async function expectListingAboveControls(page, split = false) {
   if (split) expect(geometry.list.right).toBeLessThan(geometry.paper.left - 8);
 }
 
-test("Track listing salta dentro del álbum y comparte selección, transporte y letras entre Deck y Split", async ({ page }, testInfo) => {
+test("Pistas salta dentro del álbum y comparte selección, transporte y letras entre Deck y Split", async ({ page }, testInfo) => {
   const requests = observeRequests(page);
   const lists = [];
   page.on("request", (request) => {
@@ -82,7 +82,7 @@ test("Track listing salta dentro del álbum y comparte selección, transporte y 
   await expect(trigger(page)).toBeFocused();
 });
 
-test("Track listing conserva un lugar accesible y cierra al elegir una pista con el CD elevado", async ({ page }, testInfo) => {
+test("Pistas conserva un lugar accesible y cierra al elegir una pista con el CD elevado", async ({ page }, testInfo) => {
   const requests = observeRequests(page);
   const deck = page.locator("[data-physical-deck]");
   const disc = page.locator("[data-prototype-disc=true]");
@@ -133,7 +133,7 @@ test("Track listing conserva un lugar accesible y cierra al elegir una pista con
   expect(requests.play).toHaveLength(0);
 });
 
-test("Track listing acomoda títulos largos, permite reintentar y muestra el nuevo álbum", async ({ page }) => {
+test("Pistas acomoda títulos largos, permite reintentar y muestra el nuevo álbum", async ({ page }) => {
   let failures = 0;
   const longName = "Una canción mucho más larga para escuchar mientras recorremos todas las ventanas iluminadas de la ciudad de madrugada";
   await page.route("**/api/album/mock-album-01/tracks", async (route) => {
@@ -173,7 +173,7 @@ test("Track listing acomoda títulos largos, permite reintentar y muestra el nue
   await expect(page.getByTestId("rail-flying-disc")).toHaveCount(0);
 });
 
-test("Track listing conserva la pista confirmada durante la cuota de Spotify y recupera la lista completa", async ({ page }) => {
+test("Pistas conserva la pista confirmada durante la cuota de Spotify y recupera la lista completa", async ({ page }) => {
   let requests = 0;
   await page.route("**/api/album/mock-album-01/tracks", (route) => {
     if (++requests > 1) return route.continue();

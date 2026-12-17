@@ -15,10 +15,10 @@ for (const input of ['middle', 'touch']) {
         chapter: document.documentElement.dataset.chapter,
       })) });
       try {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await page.goto('/?chapter=deck', { waitUntil: 'domcontentloaded' });
         await expect(root).toBeVisible({ timeout: 90000 });
         const destination = await wrapper.evaluate(node => node.firstElementChild.children[4].offsetLeft);
-        await page.getByRole('button', { name: /Mixtape Lab$/ }).click();
+        await page.getByRole('button', { name: /Tuner$/ }).click();
         await expect(root).toHaveAttribute('data-rail-moving', 'true');
         await expect.poll(() => wrapper.evaluate(node => node.scrollLeft)).toBeGreaterThan(2);
         await sample('before-interruption');
@@ -53,7 +53,7 @@ for (const input of ['middle', 'touch']) {
         });
         const direction = nearest === 4 ? -1 : 1;
         const wheelTarget = nearest + direction;
-        await page.getByRole('button', { name: /Mixtape Lab$/ }).hover();
+        await page.getByRole('button', { name: /Tuner$/ }).hover();
         await page.mouse.wheel(0, direction * 700);
         await expect(page.getByRole('navigation', { name: 'Navegación por capítulos', exact: true }).getByRole('button').nth(wheelTarget)).toHaveAttribute('aria-current', 'location');
         await expect(root).toHaveAttribute('data-rail-moving', 'false');

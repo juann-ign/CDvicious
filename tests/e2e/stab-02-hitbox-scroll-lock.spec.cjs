@@ -3,7 +3,7 @@ const { makeAlbum, coverage } = require("../fixtures/collection-filters.cjs");
 
 const RAIL_ENABLED = process.env.RAIL_FLAG === "1";
 const NAV_LABEL = "Navegación por capítulos";
-const CHAPTERS = ["Deck", "Split", "Batea", "Colección", "Mixtape Lab"];
+const CHAPTERS = ["Deck", "Split", "Batea", "Colección", "Tuner"];
 
 const navButton = (page, chapter) =>
   page.getByRole("button", { name: "Ir al capítulo " + chapter });
@@ -14,7 +14,7 @@ const dialog = (page) => page.getByTestId("album-detail-page");
 
 async function openRail(page, viewport = { width: 1280, height: 800 }) {
   await page.setViewportSize(viewport);
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?chapter=deck", { waitUntil: "domcontentloaded" });
   if (RAIL_ENABLED) {
     // HorizontalRail is loaded by a client-only dynamic import. CI can spend
     // several seconds hydrating the 3D scene before its navigation mounts.
