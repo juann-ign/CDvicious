@@ -50,7 +50,7 @@ function genreCredit(metadata: AlbumItem["genreMetadata"]) {
       };
     case "wikidata-album":
       return {
-        label: "Géneros del álbum",
+        label: metadata.match === "title-credits-year" ? "Géneros del álbum (título, créditos y año)" : "Géneros del álbum",
         provider: "Wikidata",
         href: metadata.sourceId ? `https://www.wikidata.org/wiki/${encodeURIComponent(metadata.sourceId)}` : undefined,
       };

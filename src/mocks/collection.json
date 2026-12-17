@@ -7,7 +7,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/01.png",
+        "url": "/images/mock-albums/01.webp",
         "width": 600,
         "height": 600
       }
@@ -31,7 +31,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/02.png",
+        "url": "/images/mock-albums/02.webp",
         "width": 600,
         "height": 600
       }
@@ -55,7 +55,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/03.png",
+        "url": "/images/mock-albums/03.webp",
         "width": 600,
         "height": 600
       }
@@ -79,7 +79,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/04.png",
+        "url": "/images/mock-albums/04.webp",
         "width": 600,
         "height": 600
       }
@@ -103,7 +103,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/05.png",
+        "url": "/images/mock-albums/05.webp",
         "width": 600,
         "height": 600
       }
@@ -127,7 +127,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/06.png",
+        "url": "/images/mock-albums/06.webp",
         "width": 600,
         "height": 600
       }
@@ -151,7 +151,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/07.png",
+        "url": "/images/mock-albums/07.webp",
         "width": 600,
         "height": 600
       }
@@ -175,7 +175,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/08.png",
+        "url": "/images/mock-albums/08.webp",
         "width": 600,
         "height": 600
       }
@@ -199,7 +199,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/09.png",
+        "url": "/images/mock-albums/09.webp",
         "width": 600,
         "height": 600
       }
@@ -223,7 +223,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/10.png",
+        "url": "/images/mock-albums/10.webp",
         "width": 600,
         "height": 600
       }
@@ -247,7 +247,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/11.png",
+        "url": "/images/mock-albums/11.webp",
         "width": 600,
         "height": 600
       }
@@ -271,7 +271,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/12.png",
+        "url": "/images/mock-albums/12.webp",
         "width": 600,
         "height": 600
       }
@@ -295,7 +295,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/13.png",
+        "url": "/images/mock-albums/13.webp",
         "width": 600,
         "height": 600
       }
@@ -319,7 +319,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/14.png",
+        "url": "/images/mock-albums/14.webp",
         "width": 600,
         "height": 600
       }
@@ -343,7 +343,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/15.png",
+        "url": "/images/mock-albums/15.webp",
         "width": 600,
         "height": 600
       }
@@ -367,7 +367,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/16.png",
+        "url": "/images/mock-albums/16.webp",
         "width": 600,
         "height": 600
       }
@@ -391,7 +391,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/17.png",
+        "url": "/images/mock-albums/17.webp",
         "width": 600,
         "height": 600
       }
@@ -415,7 +415,7 @@
     "label": "CDvicious Demo Label",
     "images": [
       {
-        "url": "/images/mock-albums/18.png",
+        "url": "/images/mock-albums/18.webp",
         "width": 600,
         "height": 600
       }
@@ -437,7 +437,7 @@
     "uri": "spotify:album:demo-vertice-album-0",
     "release_date": "1994-04-12",
     "label": "CDvicious · catálogo ficticio de prueba",
-    "images": [{ "url": "/images/discography/demo-0.png", "width": 800, "height": 800 }],
+    "images": [{ "url": "/images/discography/demo-0.webp", "width": 800, "height": 800 }],
     "artists": [{ "id": "demo-vertice", "name": "Vértice Magnético" }],
     "genres": ["indie", "electronic"]
   },
@@ -447,7 +447,7 @@
     "uri": "spotify:album:demo-satelite-album-1",
     "release_date": "1995-04-12",
     "label": "CDvicious · catálogo ficticio de prueba",
-    "images": [{ "url": "/images/discography/demo-1.png", "width": 800, "height": 800 }],
+    "images": [{ "url": "/images/discography/demo-1.webp", "width": 800, "height": 800 }],
     "artists": [{ "id": "demo-satelite", "name": "Satélite Sur" }],
     "genres": ["electronic", "ambient"]
   },
@@ -457,7 +457,7 @@
     "uri": "spotify:album:demo-inerciales-album-0",
     "release_date": "1994-04-12",
     "label": "CDvicious · catálogo ficticio de prueba",
-    "images": [{ "url": "/images/discography/demo-0.png", "width": 800, "height": 800 }],
+    "images": [{ "url": "/images/discography/demo-0.webp", "width": 800, "height": 800 }],
     "artists": [{ "id": "demo-inerciales", "name": "Los Inerciales" }],
     "genres": ["post-punk", "rock"]
   }

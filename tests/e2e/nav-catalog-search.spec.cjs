@@ -104,8 +104,8 @@ test("normal mock: artist profile is first, its three album previews show covers
 
 test("fixture catalog: dropdown keeps distinct editions, cover and year; external album selection returns to its exact unique box", async ({ page }) => {
   const artist = { id: "fixture-redondos", name: "Patricio Rey y sus Redonditos de Ricota", images: [] };
-  const editions = [makeAlbum("fixture-gulp-original", "1985-04-22", ["rock"], { name: "Gulp!", artists: [artist], images: [{ url: "/images/discography/demo-0.png", width: 800, height: 800 }] }),
-    makeAlbum("fixture-gulp-reedition", "2024-06-01", ["rock"], { name: "Gulp!", artists: [artist], images: [{ url: "/images/discography/demo-1.png", width: 800, height: 800 }] })];
+  const editions = [makeAlbum("fixture-gulp-original", "1985-04-22", ["rock"], { name: "Gulp!", artists: [artist], images: [{ url: "/images/discography/demo-0.webp", width: 800, height: 800 }] }),
+    makeAlbum("fixture-gulp-reedition", "2024-06-01", ["rock"], { name: "Gulp!", artists: [artist], images: [{ url: "/images/discography/demo-1.webp", width: 800, height: 800 }] })];
   await collectionFixture(page, [makeAlbum("unrelated-saved", "1994", ["ambient"]), editions[0]]);
   await page.route("**/api/search?*", (route) => new URL(route.request().url()).searchParams.get("scope") === "catalog"
     ? route.fulfill({ json: { kind: "mixed", artists: [artist], albums: editions } }) : route.continue());

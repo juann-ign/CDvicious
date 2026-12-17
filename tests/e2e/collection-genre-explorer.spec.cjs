@@ -12,6 +12,7 @@ test("explores Music genres, inspects the fifth cover and opens the exact album"
   const album = electronic.getByRole("button").nth(4);
   const name = (await album.getAttribute("aria-label")).split(" — ").at(-1);
   await album.hover();
+  await expect(album).toHaveCSS("transform", "none");
   await expect(album.locator("[data-jewel-material]")).toHaveCSS("z-index", "6");
   await page.screenshot({ path: info.outputPath("generos-1440x900.png") });
   await album.click();
@@ -54,6 +55,22 @@ test("the five stack positions remain individually actionable with reduced motio
     await detail.getByRole("button", { name: "Volver", exact: true }).click();
     await expect(trigger(page)).toBeFocused();
   }
+});
+
+test("genre search finds subgenres, and returning restores the initiating control", async ({ page }) => {
+  await page.goto("/?chapter=collection");
+  await expect(collection(page).locator("[data-collection-album-id]").first()).toBeVisible();
+  await trigger(page).click();
+  const search = explorer(page).getByRole("searchbox", { name: "Buscar géneros y subgéneros" });
+  await search.fill("amBIÉNT");
+  await expect(option(page, "ambient")).toBeVisible();
+  await expect(option(page, "rock")).toHaveCount(0);
+  await search.fill("");
+  const electronic = option(page, "Subgéneros de electronic");
+  await electronic.click();
+  await expect(option(page, "ambient")).toBeVisible();
+  await option(page, "← Géneros").click();
+  await expect(electronic).toBeFocused();
 });
 
 test("suggests records by shared genre and keeps the original collection focus", async ({ page }) => {

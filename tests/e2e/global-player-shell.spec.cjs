@@ -30,8 +30,18 @@ async function geometry(page) {
   });
 }
 
-async function assertShell(page, width, height) {
+async function assertShell(page, width, height, chapter) {
   await expect(display(page)).toHaveCount(1);
+  if (chapter === undefined) chapter = Number(await page.locator("html").getAttribute("data-chapter"));
+  if (chapter <= 1) {
+    await expect(player(page)).toHaveAttribute("data-footer-visible", "false");
+    await expect(player(page)).toHaveAttribute("inert", "");
+    await expect(page.locator("[data-physical-deck]")).toBeVisible();
+    const deck = page.locator("[data-physical-deck-front-content]");
+    await expect(deck.getByRole("button", { name: /Pausar|Reproducir/i })).toBeInViewport();
+    return;
+  }
+  await expect(player(page)).toHaveAttribute("data-footer-visible", "true");
   await expect(player(page)).toBeVisible();
   await expect(player(page).getByRole("button", { name: "Play/Pause" })).toBeInViewport({ ratio: 1 });
   const boxes = await page.evaluate(() => {
@@ -69,7 +79,14 @@ async function installMockFixture(page) {
 
 test.beforeEach(async ({ page }) => {
   test.skip(process.env.RAIL_FLAG !== "1", "Requires desktop rail and the local Spotify mock");
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const catalog = await (await page.request.get("/api/collection?includeGenres=1")).json();
+  const dense = Array.from({ length: 100 }, (_, index) => index < catalog.length ? catalog[index] : {
+    ...catalog[index % catalog.length], id: `shell-${index}`, name: `Disco de prueba ${index}`,
+  });
+  await page.route("**/api/collection?*", route => route.fulfill({ json: dense, headers: {
+    "X-CDV-Genres-State": route.request().url().includes("includeGenres=1") ? "complete" : "not-requested",
+  } }));
+  await page.goto("/?chapter=collection", { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-rail-ready="true"]')).toBeVisible({ timeout: 90000 });
   await expect(player(page).getByRole("button", { name: "Play/Pause" })).toBeVisible();
 });
@@ -79,11 +96,12 @@ for (const [width, height] of sizes) {
     test.use({ viewport: { width, height } });
     test("marco común, capítulos, discografía y geometría estable en todos los estados", async ({ page }, testInfo) => {
       const prefix = `${width}x${height}`;
+      await installMockFixture(page);
       const initial = await geometry(page);
       for (const index of [0, 1, 3, 2, 4]) {
         await go(page, index);
-        await assertShell(page, width, height);
-        expect(await geometry(page)).toEqual(initial);
+        await assertShell(page, width, height, index);
+        if (index > 1) expect(await geometry(page)).toEqual(initial);
         if (index === 3) {
           const collection = panels(page).nth(3);
           await expect(collection.getByRole("button", { name: /— Neon Rooms$/ })).toBeVisible();
@@ -107,12 +125,17 @@ for (const [width, height] of sizes) {
       expect(await geometry(page)).toEqual(initial);
       await toggle.click();
       await expect(display(page)).toHaveAttribute("data-is-playing", "true");
+      // The preceding chapter tour can outlast a track in slow environments.
+      // Set a known starting track before exercising next and previous.
+      await page.evaluate(() => {
+        window.__shellMock.loadMockAlbum(structuredClone(window.__shellOriginal.data.track.album));
+      });
+      await expect(page.getByTestId("deck-now-playing-track")).toHaveText("Ventana de neón");
       await player(page).getByRole("button", { name: "Next", exact: true }).click();
       await expect(page.getByTestId("deck-now-playing-track")).toHaveText("Ascensor azul");
       await player(page).getByRole("button", { name: "Previous", exact: true }).click();
       await expect(page.getByTestId("deck-now-playing-track")).toHaveText("Ventana de neón");
 
-      await installMockFixture(page);
       for (const state of ["short", "long", "empty", "error", "recovered"]) {
         await page.evaluate((state) => {
           const original = window.__shellOriginal;
@@ -186,7 +209,8 @@ for (const [width, height] of sizes) {
       await play.click();
       await expect(page.getByTestId("rail-flying-disc")).toBeVisible();
       await expect(page.getByTestId("deck-now-playing-track")).toHaveText("CARGANDO");
-      await assertShell(page, width, height);
+      // Launch enters Deck while the disc is in flight. Footer visibility
+      // follows the settled chapter; its geometry must stay stable either way.
       expect(await geometry(page)).toEqual(initial);
       await page.screenshot({ path: testInfo.outputPath(`${prefix}-flight.png`) });
       await expect.poll(() => page.evaluate(() => window.__shellFlights.filter((event) => event.stage === "playback-started").length), { timeout: 20000 }).toBe(1);
@@ -198,6 +222,8 @@ for (const [width, height] of sizes) {
       expect(confirmed.attemptId).toBe(started.attemptId);
       expect(confirmed.snapshot.track.album.id).toBe(started.albumId);
       expect(events.filter((event) => event.stage === "cancelled")).toHaveLength(0);
+      await assertShell(page, width, height, 0);
+      await go(page, 3);
       await toggle.click();
       await expect(display(page)).toHaveAttribute("data-is-playing", "false");
       await toggle.click();

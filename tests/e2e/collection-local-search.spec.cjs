@@ -55,6 +55,19 @@ test("columns follow the pointer and double click, keyboard and pagination share
   await expect(frame).toHaveAttribute("data-grabbing", "false");
   await expect(track).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-chapter", "3");
+  // A new press must hold the current position, even during the release glide.
+  await page.mouse.down();
+  const grabbedAt = await frame.evaluate(node => node.scrollLeft);
+  await page.waitForFunction(() => new Promise(resolve => {
+    const began = performance.now();
+    const frame = (now) => now - began > 280 ? resolve(true) : requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
+  }));
+  expect(Math.abs(await frame.evaluate(node => node.scrollLeft) - grabbedAt)).toBeLessThanOrEqual(1);
+  await page.mouse.up();
+  await page.mouse.wheel(180, 0);
+  await expect.poll(() => frame.evaluate(node => node.scrollLeft)).toBeGreaterThan(grabbedAt + 80);
+  await expect(page.locator("html")).toHaveAttribute("data-chapter", "3");
   const prev = page.getByRole("button", { name: "Anterior", exact: true });
   await prev.click();
   await expect.poll(() => frame.evaluate(node => node.scrollLeft)).toBe(0);

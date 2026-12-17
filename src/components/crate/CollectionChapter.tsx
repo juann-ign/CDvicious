@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useArtistCatalog } from "@/hooks/useArtistCatalog";
 import { useArtistGenres } from "@/hooks/useArtistGenres";
@@ -12,17 +13,21 @@ import {
 import { useAlbumDetailActions } from "./AlbumDetailNavigation";
 import { JewelCaseFront } from "./JewelCaseFront";
 import { useCatalogNavigation } from "./CatalogNavigation";
-import { ArtistDiscography3D } from "./ArtistDiscography3D";
 import { GenreVerification, type VerifiedGenre } from "./GenreVerification";
 import { CollectionGenreExplorer } from "./CollectionGenreExplorer";
 import type { AlbumItem } from "@/types/crate";
 import type { ArtistItem } from "@/types/artist";
 import { compareArtistEditions } from "@/lib/artistCaseLayout";
-import { collectionDecades, collectionGenreGroups, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres } from "@/lib/collectionFilters";
+import { collectionDecades, collectionGenreGroups, collectionGenres, collectionYears, filterCollection, hasEditionGenres, matchingGenre, normalizeGenres, UNCLASSIFIED_GENRE } from "@/lib/collectionFilters";
 import styles from "./CollectionChapter.module.css";
 import { useCollectionGrab } from "@/hooks/useCollectionGrab";
 import { collectionLayout, collectionRailBounds } from "@/lib/collectionLayout";
 import { exactAlbumSearch, normalizeSearchText } from "@/lib/searchText";
+
+const ArtistDiscography3D = dynamic(
+  () => import("./ArtistDiscography3D").then((module) => module.ArtistDiscography3D),
+  { ssr: false, loading: () => <p className={styles.artistNotice} role="status">Cargando visor de discos…</p> },
+);
 
 export function CollectionChapter() {
   const { authenticated, query, view, search, changeQuery, finishOpeningAlbum } = useCatalogNavigation();
@@ -200,14 +205,15 @@ export function CollectionChapter() {
   // Metadata enrichment never blocks the album grid or depends on a button.
   // The shared cache deduplicates requests and rejects stale auth generations.
   useEffect(() => {
-    if (authenticated === true && cachedAlbums && genresState === "idle") {
+    if (isActiveChapter && authenticated === true && cachedAlbums && genresState === "idle") {
       void loadCollectionGenres(authenticated)?.catch(() => undefined);
     }
-  }, [authenticated, cachedAlbums, genresState]);
+  }, [authenticated, cachedAlbums, genresState, isActiveChapter]);
 
   const pickedGenres = useMemo(() => normalizeGenres([...(artist?.genres ?? []), ...artistGenres.genres]),
     [artist?.genres, artistGenres.genres]);
   const artistAlbums = useMemo(() => {
+    if (artistCatalog.items.length === 0) return [];
     const saved = new Map(albums.map((album) => [album.id, album]));
     return [...artistCatalog.items].sort(compareArtistEditions).map((album) => {
       const stored = saved.get(album.id);
@@ -265,7 +271,10 @@ export function CollectionChapter() {
       const title = normalizeSearchText(album.name);
       return title === localTerm ? 3 : title.startsWith(localTerm) ? 2 : title.includes(localTerm) ? 1 : 0;
     };
-    return filterCollection(textMatches, localTerm, "all", "all").sort((a, b) => weight(b) - weight(a));
+    return filterCollection(textMatches, localTerm, "all", "all")
+      .map((album) => ({ album, weight: weight(album) }))
+      .sort((a, b) => b.weight - a.weight)
+      .map(({ album }) => album);
   }, [localActive, localTerm, textMatches]);
   const filtered = useMemo(() => filterCollection(savedMatches, "", decade, verificationActive ? "all" : genre, year)
     .filter((album) => genreFilter(album)), [savedMatches, decade, genre, year, verificationActive, genreFilter]);
@@ -273,18 +282,24 @@ export function CollectionChapter() {
     .filter((album) => genreFilter(album, artist?.id)), [artist?.id, artistAlbums, decade, genre, year, verificationActive, genreFilter]);
   const verificationArtists = useMemo(() => {
     if (artist) return [artist];
+    if (!genrePanelOpen) return [];
     const found = new Map<string, Pick<ArtistItem, "id" | "name">>();
     for (const album of filterCollection(textMatches, "", decade, "all", year)) {
       for (const artist of album.artists) if (!found.has(artist.id)) found.set(artist.id, artist);
     }
     return [...found.values()];
-  }, [artist, decade, textMatches, year]);
-  const checkedForContext = verificationActive ? verificationArtists.filter(({ id }) => verificationActive.checkedArtistIds.includes(id)).length : 0;
+  }, [artist, decade, genrePanelOpen, textMatches, year]);
+  const checkedForContext = useMemo(() => {
+    if (!verificationActive) return 0;
+    const checkedIds = new Set(verificationActive.checkedArtistIds);
+    return verificationArtists.filter(({ id }) => checkedIds.has(id)).length;
+  }, [verificationActive, verificationArtists]);
   const genreState = artist ? artistGenres.state : genresState;
   const genreError = artist ? artistGenres.error : genresError;
   const genreWait = artist ? artistGenres.waitSeconds : genresWait;
   const canRetryGenres = genreState === "partial" || genreState === "error" || genreState === "unavailable";
-  const offerVerification = authenticated === true && verificationArtists.length > 0;
+  const offerVerification = authenticated === true && (Boolean(artist) ||
+    (genrePanelOpen ? verificationArtists.length > 0 : textMatches.length > 0));
   const genreNotice = genreState === "loading" ? "Consultando géneros de los artistas…"
     : genreState === "empty" ? "Sin géneros informados para estos discos."
       : genreState === "unavailable" ? "Sin coincidencias en el índice público. Spotify no informó géneros de los artistas."
@@ -300,25 +315,42 @@ export function CollectionChapter() {
   }, [albums]);
 
   const filterKey = JSON.stringify([decade, genre, year]);
+  const unclassified = genre === UNCLASSIFIED_GENRE;
+  const genreLabel = unclassified ? "Sin clasificar" : genre;
   const resetKey = JSON.stringify([query, pickedAlbum?.id, filterKey, exploringArtist, localTerm]);
   const { totalPages, start, last, page: safePage } = collectionRailBounds(filtered.length, layout.rows, layout.columns, column);
-  const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist, resetKey);
+  const indexById = useMemo(() => new Map(filtered.map(({ id }, index) => [id, index])), [filtered]);
+  const renderedAlbums = [];
+  if (layout.rows && layout.columns) {
+    const overscan = layout.columns * layout.rows * 2;
+    const from = Math.max(0, start * layout.rows - overscan);
+    const through = Math.min(filtered.length, (start + layout.columns) * layout.rows + overscan);
+    const pinned = anchorIdRef.current ? indexById.get(anchorIdRef.current) : undefined;
+    // Keep the selected case mounted for flight geometry and focus restoration.
+    if (pinned !== undefined && pinned < from) renderedAlbums.push(pinned);
+    for (let index = from; index < through; index++) renderedAlbums.push(index);
+    if (pinned !== undefined && pinned >= through) renderedAlbums.push(pinned);
+  }
+  const grab = useCollectionGrab(gridRef, stride, isActiveChapter && !exploringArtist && !genreExplorerOpen, resetKey);
+  const stopGrabAnimation = grab.stopAnimation;
   const scrollToColumn = useCallback((target: number, smooth = false) => {
     const node = gridRef.current;
     if (!node || !stride) return;
+    stopGrabAnimation();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     node.scrollTo({ left: target * stride, behavior: smooth && !reduced ? "smooth" : "instant" });
     if (!smooth || reduced) setColumn(Math.round(node.scrollLeft / stride));
-  }, [stride]);
+  }, [stride, stopGrabAnimation]);
 
   useLayoutEffect(() => {
     if (exploringArtist) return;
+    stopGrabAnimation();
     const target = returnPending.current && savedPage.current.filters === filterKey ? savedPage.current.column : 0;
     if (gridRef.current) gridRef.current.scrollLeft = target * (strideRef.current || 0);
     columnRef.current = target;
     setColumn(target);
     if (returnPending.current) { returnPending.current = false; gridHeading.current?.focus({ preventScroll: true }); }
-  }, [resetKey, filterKey, exploringArtist]);
+  }, [resetKey, filterKey, exploringArtist, stopGrabAnimation]);
 
   useLayoutEffect(() => {
     if (exploringArtist || !pageSize) return;
@@ -338,6 +370,10 @@ export function CollectionChapter() {
     anchorIdRef.current = album.id;
     openAlbum(album, origin);
   }, [openAlbum]);
+  const { canOpen } = grab;
+  const selectCard = useCallback((origin: HTMLElement, album: AlbumItem) => {
+    if (canOpen()) handleSelect(album, origin);
+  }, [canOpen, handleSelect]);
 
   const clearFilters = useCallback(() => { setDecade("all"); setGenre("all"); setYear("all"); }, []);
   useEffect(() => {
@@ -422,7 +458,7 @@ export function CollectionChapter() {
             else { setGenre(event.target.value); setGenrePanelOpen(false); }
           }} aria-label="Filtrar por género">
             <option value="all">Todos</option>
-            {genre !== "all" && !topGenres.some((item) => item.id === genre) && <option value={genre}>{genre} {verificationActive ? "(verificado)" : "(seleccionado)"}</option>}
+            {genre !== "all" && !topGenres.some((item) => item.id === genre) && <option value={genre}>{genreLabel}</option>}
             {topGenres.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             {offerVerification && <option value="__verify">Buscar en Spotify…</option>}
           </select>
@@ -446,7 +482,7 @@ export function CollectionChapter() {
           <span>Género</span>
           <button ref={genreExplorerTrigger} type="button" className={styles.genreExplorerButton} data-collection-genre={genre}
             aria-haspopup="dialog" aria-label="Explorar géneros" onClick={() => setGenreExplorerOpen(true)}>
-            <span>{genre === "all" ? "Explorar géneros" : genre}</span><span aria-hidden="true">▾</span>
+            <span>{genre === "all" ? "Explorar géneros" : genreLabel}</span><span aria-hidden="true">▾</span>
           </button>
         </div>}
         <label className={styles.field}>
@@ -475,7 +511,11 @@ export function CollectionChapter() {
         }}
         status={(explorerNotice || canRetryGenres || albumCoverage.classified > 0) ? <div className={styles.genreExplorerStatus}>
           {albumCoverage.classified > 0 && <p>{albumCoverage.classified} de {albums.length} discos con género
-            {!!albumCoverage.sourced && ` · ${albumCoverage.sourced} con fuente del álbum`}.</p>}
+            {!!albumCoverage.sourced && ` · ${albumCoverage.sourced} con fuente del álbum o edición`}.</p>}
+          {!loading && genresState !== "loading" && albumCoverage.classified < albums.length &&
+            <button type="button" className={styles.retryGenres} onClick={() => {
+              setVerification(null); setGenre(UNCLASSIFIED_GENRE); setGenreExplorerOpen(false);
+            }}>Ver sin clasificar ({albums.length - albumCoverage.classified})</button>}
           {explorerNotice && <p role="status">{explorerNotice}{(genreError?.status === 401 || collectionError?.status === 401) && <a href="/api/auth/login"> Conectar Spotify</a>}</p>}
           {canRetryGenres && <button type="button" className={styles.retryGenres}
             onClick={handleLoadGenres} disabled={genreWait > 0 || !albums.length}>
@@ -485,14 +525,14 @@ export function CollectionChapter() {
       />}
 
       {hasActiveFilters && <div className={styles.activeFilters} aria-label="Filtros activos">
-        {genre !== "all" && <button type="button" aria-label={`Quitar género: ${genre}`} onClick={() => setGenre("all")}>Género: {genre} <span aria-hidden="true">×</span></button>}
+        {genre !== "all" && <button type="button" aria-label={unclassified ? "Quitar filtro sin clasificar" : `Quitar género: ${genre}`} onClick={() => setGenre("all")}>{unclassified ? genreLabel : `Género: ${genreLabel}`} <span aria-hidden="true">×</span></button>}
         {decade !== "all" && <button type="button" aria-label={`Quitar década: ${decade}`} onClick={() => setDecade("all")}>Década: {decade === "unknown" ? "Sin fecha" : decade} <span aria-hidden="true">×</span></button>}
         {year !== "all" && <button type="button" aria-label={`Quitar año: ${year}`} onClick={() => setYear("all")}>Año: {year === "unknown" ? "Sin fecha" : year} <span aria-hidden="true">×</span></button>}
         {hasActiveFilters && <button type="button" className={styles.clearFilters}
           onClick={() => { clearFilters(); if (view.kind === "grid") changeQuery(""); }}>Limpiar filtros</button>}
       </div>}
 
-      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize}
+      <div ref={gridRef} className={styles.gridFrame} hidden={exploringArtist} data-page-size={pageSize} data-filtered-count={filtered.length}
         data-lenis-prevent-touch data-lenis-prevent={grab.dragging ? true : undefined} data-grabbing={grab.dragging} {...grab.handlers}
         onKeyDownCapture={grab.onKeyDownCapture}
         onScroll={(event) => {
@@ -505,8 +545,8 @@ export function CollectionChapter() {
         const card = (event.target as HTMLElement).closest<HTMLElement>("[data-collection-album-id]");
         if (!card) return;
         anchorIdRef.current = card.dataset.collectionAlbumId ?? null;
-        const index = filtered.findIndex((album) => album.id === anchorIdRef.current);
-        if (index >= 0) leadingAlbum.current = index;
+        const index = anchorIdRef.current ? indexById.get(anchorIdRef.current) : undefined;
+        if (index !== undefined) leadingAlbum.current = index;
       }}>
         {collectionState === "error" && !searchingCatalog && !pickedAlbum ? (
           <div className={styles.emptyState} role="alert"><div>{collectionError?.message}<div className={styles.recoveryActions}><button type="button" onClick={() => { setNow(Date.now()); void loadCollection(authenticated)?.catch(() => undefined); }} disabled={collectionWait > 0}>Reintentar colección</button>{collectionError?.status === 401 && <a href="/api/auth/login">Conectar Spotify</a>}</div>{collectionWait > 0 && <p>Reintento disponible en {collectionWait} s.</p>}</div></div>
@@ -525,13 +565,15 @@ export function CollectionChapter() {
         ) : filtered.length === 0 ? (
           <div className={styles.emptyState} role="status">{searchingCatalog || gridAlbums.length ? "Sin resultados para estos filtros" : "Colección vacía"}</div>
         ) : (
-          <div className={styles.grid}>
-            {filtered.map((album, index) => {
+          <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${Math.ceil(filtered.length / layout.rows)}, var(--collection-case-width))` }}>
+            {renderedAlbums.map((index) => {
+              const album = filtered[index];
               const slot = Math.floor(index / layout.rows);
               const outside = slot < start || slot >= start + layout.columns;
               return <JewelCaseFront key={album.id} album={album} presentation="collection"
                 activation="double" tabIndex={outside ? -1 : 0}
-                onSelect={(origin) => { if (grab.canOpen()) handleSelect(album, origin); }} />;
+                gridColumn={slot + 1} gridRow={index % layout.rows + 1}
+                onSelect={selectCard} />;
             })}
           </div>
         )}

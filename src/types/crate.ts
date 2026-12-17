@@ -10,6 +10,7 @@ export interface AlbumItem {
   genreMetadata?: {
     source: "spotify-artist" | "musicbrainz-release" | "musicbrainz-release-group" | "wikidata-album" | "demo";
     sourceId?: string;
+    match?: "spotify-id" | "title-credits-year";
     releaseId?: string;
     state: "complete" | "partial" | "unavailable";
     resolvedArtists: number;

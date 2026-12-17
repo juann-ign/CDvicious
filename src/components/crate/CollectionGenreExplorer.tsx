@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { representativeGenreAlbums, type GenreGroup } from "@/lib/collectionFilters";
+import { normalizeSearchText } from "@/lib/searchText";
 import type { AlbumItem } from "@/types/crate";
 import { JewelCaseFront } from "./JewelCaseFront";
 import styles from "./CollectionGenreExplorer.module.css";
@@ -18,10 +19,23 @@ interface Props {
 export function CollectionGenreExplorer({ groups, selected, status, onFilter, onAlbum, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const familyScroll = useRef(0);
   const subgenreControls = useRef(new Map<string, HTMLButtonElement>());
   const [family, setFamily] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const category = groups.find(({ id }) => id === family);
-  const visible = category?.subgenres ?? groups;
+  const term = normalizeSearchText(query);
+  const visible = useMemo(() => {
+    if (!term || category) return category?.subgenres ?? groups;
+    const matches = new Map<string, GenreGroup>();
+    for (const item of groups) {
+      for (const candidate of [item, ...item.subgenres]) {
+        if (normalizeSearchText(candidate.id).includes(term)) matches.set(candidate.id, candidate);
+      }
+    }
+    return [...matches.values()];
+  }, [category, groups, term]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -45,14 +59,26 @@ export function CollectionGenreExplorer({ groups, selected, status, onFilter, on
           {category && <button type="button" className={styles.control}
             onClick={() => {
               setFamily(null);
-              requestAnimationFrame(() => subgenreControls.current.get(category.id)?.focus());
+              requestAnimationFrame(() => {
+                if (content.current) content.current.scrollTop = familyScroll.current;
+                subgenreControls.current.get(category.id)?.focus({ preventScroll: true });
+              });
             }}>← Géneros</button>}
           <h2 ref={heading} id="collection-genre-heading" tabIndex={-1}>{category?.id ?? "Géneros de tu colección"}</h2>
         </div>
-        <button type="button" className={styles.control} aria-label="Cerrar explorador de géneros" onClick={close}>×</button>
+        <div className={styles.actions}>
+          {!category && groups.length > 0 && <input type="search" className={styles.search}
+            aria-label="Buscar géneros y subgéneros" placeholder="Buscar géneros" value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (content.current) content.current.scrollTop = 0;
+            }} />}
+          <button type="button" className={styles.control} aria-label="Cerrar explorador de géneros" onClick={close}>×</button>
+        </div>
       </header>
-      <div className={styles.content} data-lenis-prevent>
+      <div ref={content} className={styles.content} data-lenis-prevent>
         {status}
+        {term && !category && !visible.length && <p role="status">No hay géneros que coincidan con la búsqueda.</p>}
         {!visible.length && !status && <p role="status">Tu colección todavía no tiene géneros disponibles.</p>}
         <ul className={styles.groups}>
           {visible.map((group) => {
@@ -61,11 +87,14 @@ export function CollectionGenreExplorer({ groups, selected, status, onFilter, on
               <ul className={styles.stack} aria-label={`Álbumes de ${group.id}`}>
                 {covers.map((album, index) => <li key={album.id} style={{ "--offset": index, "--layer": covers.length - index } as CSSProperties}>
                   <JewelCaseFront album={album} onSelect={() => { close(); onAlbum(album); }} />
+                  <span className={styles.inspection} aria-hidden="true">
+                    <strong>{album.name}</strong><span>{album.artists.map(({ name }) => name).join(", ")}</span>
+                  </span>
                 </li>)}
               </ul>
               <div className={styles.actions}>
                 <button type="button" className={styles.filter} aria-pressed={selected === group.id}
-                  onClick={() => { close(); onFilter(group.id); }}>{group.id}</button>
+                  onClick={() => { close(); onFilter(group.id); }}>{group.id}<span aria-hidden="true"> · {group.albums.length}</span></button>
                 {!!group.subgenres.length && <button type="button" className={styles.control}
                   ref={(button) => {
                     if (button) subgenreControls.current.set(group.id, button);
@@ -73,8 +102,12 @@ export function CollectionGenreExplorer({ groups, selected, status, onFilter, on
                   }}
                   aria-label={`Subgéneros de ${group.id}`}
                   onClick={() => {
+                    familyScroll.current = content.current?.scrollTop ?? 0;
                     setFamily(group.id);
-                    requestAnimationFrame(() => heading.current?.focus());
+                    requestAnimationFrame(() => {
+                      if (content.current) content.current.scrollTop = 0;
+                      heading.current?.focus({ preventScroll: true });
+                    });
                   }}>Subgéneros ›</button>}
               </div>
             </li>;

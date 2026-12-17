@@ -15,14 +15,21 @@ export function searchWords(value: string): string[] {
   return value.match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
-export function matchesSearchText(query: string, ...values: string[]): boolean {
+export function createSearchMatcher(query: string): (...values: string[]) => boolean {
   const term = normalizeSearchText(query);
-  if (!term) return true;
-  const fields = values.map(normalizeSearchText);
-  if (fields.some((field) => field.includes(term))) return true;
+  if (!term) return () => true;
   const required = searchWords(term);
-  const available = fields.flatMap(searchWords);
-  return required.length > 0 && required.every((word) => available.some((candidate) => candidate.startsWith(word)));
+  return (...values) => {
+    const fields = values.map(normalizeSearchText);
+    if (fields.some((field) => field.includes(term))) return true;
+    if (!required.length) return false;
+    const available = fields.flatMap(searchWords);
+    return required.every((word) => available.some((candidate) => candidate.startsWith(word)));
+  };
+}
+
+export function matchesSearchText(query: string, ...values: string[]): boolean {
+  return createSearchMatcher(query)(...values);
 }
 
 type SearchAlbum = {

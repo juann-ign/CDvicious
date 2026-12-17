@@ -34,7 +34,8 @@ function putEvidence(index: Map<string, Evidence | null>, key: string, entry: Ev
 export function buildAlbumGenreIndex(wikidataRecords: unknown, publicRecords: unknown, manualInput?: string) {
   const exact = new Map<string, Evidence | null>();
   const byAlbum = new Map<string, Evidence | null>();
-  const manual = readEditionGenres(manualInput);
+  const conflictingReleases = new Set<string>();
+  const manual = readEditionGenres(manualInput, conflictingReleases);
   for (const record of Array.isArray(wikidataRecords) ? wikidataRecords : []) {
     if (!Array.isArray(record)) continue;
     const [id, itemId, values] = record;
@@ -56,17 +57,25 @@ export function buildAlbumGenreIndex(wikidataRecords: unknown, publicRecords: un
     if (key) putEvidence(byAlbum, key, evidence);
     if (source === "wikidata-album" && entry.spotifyId && spotifyId.test(entry.spotifyId)) putEvidence(exact, entry.spotifyId, evidence);
   }
-  return (album: AlbumItem): AlbumItem => {
+  function resolve(album: AlbumItem) {
     const release = manual.get(album.id);
-    const evidence: Evidence | null | undefined = release?.genres.length
-      ? { source: "musicbrainz-release", id: release.releaseId, genres: release.genres }
-      : exact.has(album.id) ? exact.get(album.id)
-        : byAlbum.get(albumKey(album.name, album.artists.map(({ name }) => name), Number(collectionYear(album.release_date))));
+    if (release?.genres.length) {
+      return { evidence: { source: "musicbrainz-release", id: release.releaseId, genres: release.genres } satisfies Evidence, match: "spotify-id" as const };
+    }
+    if (conflictingReleases.has(album.id)) return { evidence: null, match: "spotify-id" as const };
+    if (exact.has(album.id)) return { evidence: exact.get(album.id), match: "spotify-id" as const };
+    const key = albumKey(album.name, album.artists.map(({ name }) => name), Number(collectionYear(album.release_date)));
+    return { evidence: byAlbum.get(key), match: "title-credits-year" as const };
+  }
+
+  function classify(album: AlbumItem): AlbumItem {
+    const { evidence, match } = resolve(album);
     if (!evidence) return album;
     const { source, id, genres } = evidence;
     return { ...album, genres, genreMetadata: {
-      source, sourceId: id, state: "complete", resolvedArtists: 0, totalArtists: 0,
+      source, sourceId: id, match, state: "complete", resolvedArtists: 0, totalArtists: 0,
       ...(source === "musicbrainz-release" ? { releaseId: id } : {}),
     } };
-  };
+  }
+  return Object.assign(classify, { isAmbiguous: (album: AlbumItem) => resolve(album).evidence === null });
 }
