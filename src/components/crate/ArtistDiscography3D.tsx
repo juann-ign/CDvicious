@@ -10,6 +10,7 @@ import { ArtistDiscScene, discCover } from "./ArtistDiscScene";
 import type { DiscNavigation } from "@/lib/artistDiscScroll";
 import { ArtistAlbumSearch } from "./ArtistAlbumSearch";
 import { ArtistAlbumNavigation } from "./ArtistAlbumNavigation";
+import { SpotifyAlbumCredit } from "@/components/SpotifyAlbumCredit";
 import styles from "./ArtistDiscography3D.module.css";
 
 class SceneBoundary extends Component<{ children: ReactNode; onUnavailable: () => void }, { failed: boolean }> {
@@ -214,8 +215,9 @@ export function ArtistDiscography3D({ albums, active, onOpen }: Props) {
           <p className={styles.artist}>{current.artists.map(({ name }) => name).join(", ")}</p>
           <dl className={styles.edition}>
             <div><dt>Año</dt><dd>{year === "unknown" ? "Sin informar" : year}</dd></div>
-            <div><dt>Género</dt><dd title={genres}>{genres || "Sin informar"}</dd></div>
+            <div><dt>{current.genreMetadata?.source === "spotify-artist" ? "Género del artista" : "Género del álbum"}</dt><dd title={genres}>{genres || "Sin informar"}</dd></div>
           </dl>
+          <SpotifyAlbumCredit id={current.id} name={current.name} cover={current.images[0]?.url} />
         </header>
         <ArtistTrackList key={current.id} albumId={current.id} active={active} />
       </div>

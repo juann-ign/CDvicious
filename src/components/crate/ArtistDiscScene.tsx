@@ -10,8 +10,10 @@ import {
 import { LIFT_DURATION_MS, LIFT_HANDOFF_MS, sampleLift } from "@/lib/artistDiscLift";
 import { DISC_LIFT_DELAY_MS, retargetDiscScroll, sampleDiscScroll, type DiscNavigation } from "@/lib/artistDiscScroll";
 import type { AlbumItem } from "@/types/crate";
+import { spotifyAlbumUrl } from "@/lib/spotifyArtwork";
 
 export function discCover(album: AlbumItem) {
+  if (spotifyAlbumUrl(album.id)) return undefined;
   const images = album.images.filter(({ url }) => Boolean(url));
   return images.find(({ width }) => width && width >= 300 && width <= 480)?.url ?? images[0]?.url;
 }

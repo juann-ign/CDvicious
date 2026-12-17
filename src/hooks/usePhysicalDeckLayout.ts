@@ -82,6 +82,10 @@ export function usePhysicalDeckLayout(viewport: RefObject<HTMLDivElement | null>
         const bottomAllowance = Math.max(0, Math.min(42, (h - 620) * .24, window.innerHeight - frameRect.bottom - 48));
         const listening = fitListeningStereoDeck(closed, w, h, bottomAllowance);
         for (const [name, pair] of [["deck", stereo.speakers], ["split", splitStereo.speakers], ["listen", listening.speakers]] as const) {
+          overlay.style.setProperty(`--actions-${name}-left`, `${Math.max(16, pair.leftX)}px`);
+          overlay.style.setProperty(`--actions-${name}-top`, `${Math.max(8, Math.min(30, pair.top - 46))}px`);
+        }
+        for (const [name, pair] of [["deck", stereo.speakers], ["split", splitStereo.speakers], ["listen", listening.speakers]] as const) {
           frame.style.setProperty(`--speaker-${name}-height`, `${pair.height}px`);
           frame.style.setProperty(`--speaker-${name}-left-x`, `${pair.leftX}px`);
           frame.style.setProperty(`--speaker-${name}-right-x`, `${pair.rightX}px`);

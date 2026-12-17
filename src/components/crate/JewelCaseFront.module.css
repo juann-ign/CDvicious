@@ -45,6 +45,8 @@
 }
 
 .art { object-fit: cover; }
+.case[data-spotify-artwork] .art { object-fit: contain; }
+.case[data-spotify-artwork] .cover > span { display: none; }
 .edge { z-index: 3; }
 
 /* Match the 39px text allowance used by collectionLayout. */

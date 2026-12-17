@@ -5,6 +5,7 @@ import { memo } from "react";
 import type { AlbumItem } from "@/types/crate";
 import styles from "./JewelCaseFront.module.css";
 import material from "./JewelCaseMaterial.module.css";
+import { spotifyAlbumUrl } from "@/lib/spotifyArtwork";
 
 interface JewelCaseFrontProps {
   album: AlbumItem;
@@ -50,6 +51,7 @@ export const JewelCaseFront = memo(function JewelCaseFront({
       onDoubleClick={activation === "double" ? (e) => onSelect(e.currentTarget, album) : undefined}
       aria-label={`${artist} — ${album.name}`}
       data-collection-album-id={presentation === "collection" ? album.id : undefined}
+      data-spotify-artwork={Boolean(spotifyAlbumUrl(album.id)) || undefined}
     >
       <span className={`${styles.caseFace} ${material.face}`} data-jewel-material="shared">
         <span className={styles.cover}>

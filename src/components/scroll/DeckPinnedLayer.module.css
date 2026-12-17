@@ -23,17 +23,33 @@
   pointer-events: auto;
 }
 
+.contextActions {
+  position: absolute;
+  top: var(--actions-deck-top, 16px);
+  left: var(--actions-deck-left, 8vw);
+  z-index: 18;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+.layer[data-lift-chapter="split"] .contextActions {
+  top: var(--actions-split-top, 16px);
+  left: var(--actions-split-left, 4vw);
+}
+.layer[data-next-listen-open="true"] .contextActions {
+  top: var(--actions-listen-top, 8px);
+  left: var(--actions-listen-left, 8vw);
+}
+.deckCredit { position: absolute; bottom: 8px; right: 24px; pointer-events: auto; }
+.layer[data-next-listen-open="true"] .deckCredit { top: 14px; bottom: auto; }
 .trackListing, .nextListen {
   --track-listing-inset: clamp(24px, 10vw, 192px);
   --track-listing-height: clamp(88px, calc(43dvh - 82px), 350px);
 
-  position: fixed;
-  top: calc(var(--shell-nav-height) + clamp(14px, 2.4dvh, 26px));
-  z-index: 18;
+  position: relative;
   pointer-events: none;
 }
-.trackListing { left: var(--track-listing-inset); }
-.nextListen { right: var(--track-listing-inset); }
 
 .trackListing[data-track-listing-placement="split"], .nextListen[data-track-listing-placement="split"] {
   --track-listing-inset: clamp(24px, calc(3.1vw - 6px), 52px);

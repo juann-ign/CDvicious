@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
 import { useAlbumTracks } from "@/hooks/useAlbumTracks";
 import type { useCanonicalPlayerControls } from "@/hooks/useCanonicalPlayerControls";
 import type { SpotifyTrack } from "@/types/spotify";
@@ -11,10 +11,11 @@ interface Props {
   enabled: boolean;
   track: SpotifyTrack | null;
   controls: ReturnType<typeof useCanonicalPlayerControls>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function DeckTrackSelector({ enabled, track, controls }: Props) {
-  const [open, setOpen] = useState(false);
+export function DeckTrackSelector({ enabled, track, controls, open, onOpenChange }: Props) {
   const toggle = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const id = useId();
@@ -39,7 +40,7 @@ export function DeckTrackSelector({ enabled, track, controls }: Props) {
 
   const selectable = controls.canControl && !controls.blocked && !controls.transportPending;
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     toggle.current?.focus({ preventScroll: true });
   };
   return <div className={styles.deck} data-deck-track-selector data-track-listing-open={visible} data-lenis-prevent onKeyDown={(event) => {
@@ -49,13 +50,13 @@ export function DeckTrackSelector({ enabled, track, controls }: Props) {
     close();
   }}>
     <button ref={toggle} type="button" className={styles.toggle} aria-expanded={visible}
-      aria-controls={visible ? id : undefined} onClick={() => setOpen((value) => !value)}>
+      aria-controls={visible ? id : undefined} onClick={() => onOpenChange(!open)}>
       <span className={styles.toggleIcon} aria-hidden="true">
         <svg width="16" height="14" viewBox="0 0 16 14" fill="none">
           <path d="M1 2.5h2m-2 4.5h2m-2 4.5h2m3-9h9m-9 4.5h9m-9 4.5h9" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </span>
-      <span>Track listing</span>
+      <span>Pistas</span>
       <svg className={styles.chevron} aria-hidden="true" width="10" height="12" viewBox="0 0 10 12" fill="none">
         <path d="M3 2.5 6.5 6 3 9.5" stroke="currentColor" strokeWidth="1.5" />
       </svg>

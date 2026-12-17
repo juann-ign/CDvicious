@@ -13,6 +13,8 @@ import { supportsDiscFlightMotion, type DiscFlightOrigin } from "@/lib/discFligh
 import { discRegistry } from "@/lib/discRegistry";
 import { useDominantColor } from "@/hooks/useDominantColor";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
+import { SpotifyAlbumCredit } from "@/components/SpotifyAlbumCredit";
+import { spotifyAlbumUrl } from "@/lib/spotifyArtwork";
 import { useRailNavigation } from "./RailContext";
 import styles from "./DeckPinnedLayer.module.css";
 import { useCanonicalPlayerControls } from "@/hooks/useCanonicalPlayerControls";
@@ -23,6 +25,7 @@ export function DeckPinnedLayer() {
   const controls = useCanonicalPlayerControls();
   const { activeChapterIndex } = useRailNavigation();
   const [liftPhase, setLiftPhase] = useState<DeckLiftPhase>("docked");
+  const [listingOpen, setListingOpen] = useState(false);
   const layerRef = useRef<HTMLDivElement>(null);
   const listingRef = useRef<HTMLDivElement>(null);
   const listenButton = useRef<HTMLButtonElement>(null);
@@ -65,7 +68,8 @@ export function DeckPinnedLayer() {
   const isPlaying = !loading && (visibleData?.isPlaying ?? false);
   const discAlbumId = loading ? playback.attempt?.albumId : visibleData?.track?.album.id;
   const albumName = loading ? playback.attempt?.albumName : visibleData?.track?.album.name;
-  const artwork = loading ? playback.attempt?.artworkUrl : visibleData?.track?.album.images[0]?.url;
+  const cover = visibleData?.track?.album.images[0]?.url;
+  const artwork = spotifyAlbumUrl(discAlbumId) ? undefined : loading ? playback.attempt?.artworkUrl : cover;
   const showDisc = playback.phase === "docked" || !loading && Boolean(visibleData?.track);
   const accentColor = useDominantColor(artwork) ?? "#1DB954";
   const registerTarget = useCallback((node: HTMLDivElement | null) => { discRegistry.discTarget = node; }, []);
@@ -75,6 +79,7 @@ export function DeckPinnedLayer() {
     && (liftPhase === "docked" || liftPhase === "free");
   const listenAvailable = authenticated === true && activeChapterIndex <= 1 && !deckHidden && !playback.busy && liftPhase === "docked";
   const listenOpen = listenAvailable && listenChapter === activeChapterIndex;
+  const actionRail = useRef<HTMLDivElement>(null);
   const placement = activeChapterIndex === 1 ? "split" : "deck";
   const speakersVisible = activeChapterIndex <= 1 && !deckHidden && !playback.busy;
 
@@ -86,6 +91,7 @@ export function DeckPinnedLayer() {
   const toggleListen = () => {
     if (listenOpen) { closeListen(); return; }
     if (railMoving || !listenAvailable) return;
+    setListingOpen(false);
     setListenMounted(true);
     setListenChapter(activeChapterIndex);
     setListenMotion(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -144,6 +150,25 @@ export function DeckPinnedLayer() {
     return () => window.removeEventListener("keydown", onKey);
   }, [closeListen, listenOpen]);
 
+  useEffect(() => { setListingOpen(false); }, [activeChapterIndex, liftPhase, listingAvailable]);
+
+  useEffect(() => {
+    if (!listingOpen && !listenOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest("[data-deck-context-actions], [data-next-listen-panel], [data-album-detail-host]")) return;
+      setListingOpen(false);
+      if (listenOpen) closeListen();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (!listingOpen || event.key !== "Escape" || event.defaultPrevented) return;
+      setListingOpen(false);
+      actionRail.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", dismiss);
+    window.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", dismiss); window.removeEventListener("keydown", escape); };
+  }, [closeListen, listingOpen, listenOpen]);
+
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const listing = listingRef.current;
@@ -170,14 +195,14 @@ export function DeckPinnedLayer() {
       const belowEquipment = right - margin < readableWidth;
       if (belowEquipment) right = disc.left - gap;
       const left = Math.max(margin, Math.min(preferredLeft, right - readableWidth));
-      listing.style.left = `${left}px`;
+      listing.style.marginLeft = `${Math.max(0, left - (actionRail.current?.getBoundingClientRect().left ?? 0))}px`;
       listing.style.setProperty("--track-listing-width", `${Math.max(1, right - left)}px`);
       if (belowEquipment) {
         const top = Math.max(...surfaces.map(({ bottom }) => bottom)) + gap;
-        listing.style.top = `${top}px`;
+        listing.style.marginTop = `${Math.max(0, top - (actionRail.current?.getBoundingClientRect().top ?? 0))}px`;
         listing.style.setProperty("--track-listing-height", `${Math.min(350, Math.max(0, viewport.bottom - top - button.height - 8 - gap))}px`);
       } else {
-        listing.style.removeProperty("top");
+        listing.style.removeProperty("margin-top");
         listing.style.removeProperty("--track-listing-height");
       }
     };
@@ -193,7 +218,7 @@ export function DeckPinnedLayer() {
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      for (const property of ["left", "top", "--track-listing-width", "--track-listing-height"]) {
+      for (const property of ["margin-left", "margin-top", "--track-listing-width", "--track-listing-height"]) {
         listing.style.removeProperty(property);
       }
     };
@@ -254,13 +279,6 @@ export function DeckPinnedLayer() {
   }, [playback.busy, cancel]);
 
   return <>
-    <div ref={listingRef} className={styles.trackListing} data-track-listing-placement={placement}>
-      <DeckTrackSelector enabled={listingAvailable}
-        track={visibleData?.track ?? null} controls={controls} />
-    </div>
-    {listenAvailable && <div className={styles.nextListen} data-track-listing-placement={placement}>
-      <DeckNextListenButton open={listenOpen} disabled={railMoving && !listenOpen} buttonRef={listenButton} panelId={listenPanelId} onToggle={toggleListen} />
-    </div>}
     <div ref={layerRef} className={styles.layer} style={{ "--accent-color": accentColor } as CSSProperties}
       data-rail-overlay data-deck-interactive="true" data-deck-hidden={deckHidden} data-lift-chapter={placement}
       data-next-listen-open={listenOpen} data-next-listen-motion={listenMotion && !railMoving && !playback.busy}
@@ -268,6 +286,16 @@ export function DeckPinnedLayer() {
       data-confirmed-attempt={playback.phase === "confirmed" ? playback.attempt?.attemptId ?? "" : ""}
       data-flight-stage={loading ? playback.phase === "docked" ? "docked" : "flying" : "idle"}
       data-playback-phase={playback.phase}>
+      <div ref={actionRail} className={styles.contextActions} data-deck-context-actions data-lenis-prevent
+        inert={deckHidden || activeChapterIndex > 1}>
+        <div ref={listingRef} className={styles.trackListing} data-track-listing-placement={placement}>
+          <DeckTrackSelector enabled={listingAvailable}
+            track={visibleData?.track ?? null} controls={controls} open={listingOpen} onOpenChange={setListingOpen} />
+        </div>
+        {listenAvailable && <div className={styles.nextListen} data-track-listing-placement={placement}>
+          <DeckNextListenButton open={listenOpen} disabled={railMoving && !listenOpen} buttonRef={listenButton} panelId={listenPanelId} onToggle={toggleListen} />
+        </div>}
+      </div>
       <div className={styles.deckCluster}>
         <div className={styles.physicalStage} data-disc-render-enabled={!deckHidden} data-has-track={Boolean(visibleData?.track)}>
           <PhysicalDeck pose={playback.phase === "loading" ? "open" : showDisc ? "docked" : "wait"} lidOffset={0} loading={loading}
@@ -281,7 +309,7 @@ export function DeckPinnedLayer() {
             speakersEnabled speakersVisible={speakersVisible} speakersActive={speakersVisible && documentVisible}
             albumId={discAlbumId} liftEnabled liftActive={!deckHidden && activeChapterIndex <= 1} liftChapter={placement}
             track={visibleData?.track ?? null} accentColor={accentColor}
-            liftBusy={playback.busy || listenOpen || listenMotion} onLiftPhaseChange={setLiftPhase}
+            liftBusy={playback.busy || listenOpen || listenMotion || listingOpen} onLiftPhaseChange={setLiftPhase}
             discVisual={dockVisual?.albumId === discAlbumId ? dockVisual : null} />
         </div>
       </div>
@@ -289,12 +317,15 @@ export function DeckPinnedLayer() {
         {playback.busy && <button type="button" onClick={cancel}>CANCELAR CARGA</button>}
         {(controls.volumeError || controls.transportError) && <span role="status">{controls.volumeError ?? controls.transportError}<button type="button" onClick={() => void controls.refreshVolume()} disabled={controls.blocked || controls.volumeLoading}>Consultar dispositivo</button></span>}
       </div>
+      {!deckHidden && activeChapterIndex <= 1 && !loading && visibleData?.track && <div className={styles.deckCredit}>
+        <SpotifyAlbumCredit id={visibleData.track.album.id} name={visibleData.track.album.name} cover={cover} artwork={!listenOpen} />
+      </div>}
       {visibleData?.track && <div className={`${styles.bookletLayer} ${styles.interactive}`} data-rail-booklet inert={listenOpen}>
         <LyricsBooklet track={visibleData.track} isOpen active={activeChapterIndex === 1 && !deckHidden && !listenOpen}
           onToggle={() => undefined} accentColor={accentColor} showTab={false} />
       </div>}
       <DeckNextDiscs open={listenOpen} mounted={listenMounted} panelId={listenPanelId}
-        chapterIndex={activeChapterIndex} currentAlbumId={discAlbumId} currentAlbumName={visibleData?.track?.album.name} />
+        chapterIndex={activeChapterIndex} currentAlbumId={visibleData?.track?.album.id} currentAlbumName={visibleData?.track?.album.name} />
     </div>
     <footer className={styles.globalPlayer} aria-label="Reproductor global" data-global-player data-dock-click={playback.dockClick}
       data-footer-visible={footerVisible} data-prototype-player-active={prototypePlayerActive} aria-hidden={!footerVisible} inert={!footerVisible}>
