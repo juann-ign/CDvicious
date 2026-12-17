@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { NowPlayingResponse } from "@/types/spotify";
 import { PhysicalDeck } from "@/components/PhysicalDeck";
 import { NowPlayingCard } from "@/components/NowPlayingCard";
@@ -70,6 +70,9 @@ export function DeckPinnedLayer() {
   const albumName = loading ? playback.attempt?.albumName : visibleData?.track?.album.name;
   const cover = visibleData?.track?.album.images[0]?.url;
   const artwork = spotifyAlbumUrl(discAlbumId) ? undefined : loading ? playback.attempt?.artworkUrl : cover;
+  const visibleTrack = visibleData?.track ?? null;
+  const discTrack = useMemo(() => visibleTrack && spotifyAlbumUrl(visibleTrack.album.id)
+    ? { ...visibleTrack, album: { ...visibleTrack.album, images: [] } } : visibleTrack, [visibleTrack]);
   const showDisc = playback.phase === "docked" || !loading && Boolean(visibleData?.track);
   const accentColor = useDominantColor(artwork) ?? "#1DB954";
   const registerTarget = useCallback((node: HTMLDivElement | null) => { discRegistry.discTarget = node; }, []);
@@ -308,7 +311,7 @@ export function DeckPinnedLayer() {
             staticMode={staticMode} discTargetRef={registerTarget} controls={controls} controlsActive={!deckHidden && activeChapterIndex <= 1}
             speakersEnabled speakersVisible={speakersVisible} speakersActive={speakersVisible && documentVisible}
             albumId={discAlbumId} liftEnabled liftActive={!deckHidden && activeChapterIndex <= 1} liftChapter={placement}
-            track={visibleData?.track ?? null} accentColor={accentColor}
+            track={discTrack} accentColor={accentColor}
             liftBusy={playback.busy || listenOpen || listenMotion || listingOpen} onLiftPhaseChange={setLiftPhase}
             discVisual={dockVisual?.albumId === discAlbumId ? dockVisual : null} />
         </div>
