@@ -171,3 +171,5 @@
   .muteLabel { height: 26px; }
   .faderTrack { width: 82px; height: 26px; }
 }
+.vfdTrackName a { color: inherit; text-decoration: none; }
+.vfdTrackName a:hover, .vfdTrackName a:focus-visible { text-decoration: underline; }

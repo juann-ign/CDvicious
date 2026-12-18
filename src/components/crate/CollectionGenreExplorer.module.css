@@ -92,6 +92,33 @@
 .inspection > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inspection strong { font-weight: 400; color: #152a1e; }
 .stack li:has(button:is(:hover, :focus-visible)) .inspection { visibility: visible; }
+
+.stack[data-spotify-static] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  min-height: 10.25rem;
+}
+.stack[data-spotify-static] li { display: block; }
+.stack[data-spotify-static] li button,
+.stack[data-spotify-static] li:first-child button {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.08;
+}
+.stack[data-spotify-static] li button [data-jewel-material],
+.stack[data-spotify-static] li button:is(:hover, :focus-visible) [data-jewel-material] {
+  inset: 0;
+  width: 100%;
+  transform: none;
+  z-index: auto;
+  transition: none;
+}
+.stack[data-spotify-static] .inspection { display: none; }
+.stack[data-spotify-static] li button:focus-visible { outline: 2px solid #32583a; outline-offset: 2px; }
 .actions { justify-content: space-between; margin-top: .1rem; min-width: 0; }
 .search {
   min-width: 0;

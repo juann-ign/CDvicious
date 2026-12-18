@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type CSSProperties } from "react";
+import { spotifyAlbumUrl } from "@/lib/spotifyArtwork";
 import styles from "./JewelSpine.module.css";
 import material from "./JewelCaseMaterial.module.css";
 
@@ -32,6 +33,7 @@ export function JewelSpine({
   onHover,
 }: JewelSpineProps) {
   const description = useId();
+  const liveArtwork = Boolean(spotifyAlbumUrl(albumId));
   const numberedCover = process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1"
     ? coverUrl.match(/^\/images\/mock-albums\/(\d{2})\.png$/) : null;
   const ink = numberedCover ? DEMO_INKS[(Number(numberedCover[1]) - 1) % DEMO_INKS.length] : null;
@@ -43,7 +45,7 @@ export function JewelSpine({
       data-jewel-material="shared"
       style={{
         "--tilt": `${tilt}deg`,
-        "--cover": coverUrl ? `url(${JSON.stringify(coverUrl)})` : "none",
+        "--cover": coverUrl && !liveArtwork ? `url(${JSON.stringify(coverUrl)})` : "none",
         "--demo-ink": ink ? `linear-gradient(145deg, ${ink[0]}c9, ${ink[1]}a6)` : undefined,
       } as CSSProperties}
       onClick={(event) => onSelect(event.currentTarget)}
@@ -62,6 +64,7 @@ export function JewelSpine({
         <span className={styles.rear} />
         <span className={`${styles.front} ${material.face}`}>
           <span className={styles.cover}>
+            {liveArtwork && <span className={styles.catalogLabel}><strong>{title}</strong><small>{artist}</small></span>}
             <span className={material.bookletMold} data-jewel-detail="booklet-mold" />
           </span>
           <span className={`${styles.hinge} ${material.hinge}`} />

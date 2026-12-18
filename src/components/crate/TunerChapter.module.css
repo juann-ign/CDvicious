@@ -2,7 +2,7 @@
 .receiver { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 14px; background: var(--metal-control); border: 1px solid var(--metal-edge); }
 .receiver h2 { margin: 0; font: 600 25px var(--font-ui); }
 .display { margin: 0; padding: 10px; background: #14201a; color: #c3ff54; min-width: 0; overflow-wrap: anywhere; }
-.filters { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.filters { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .filters label { display: grid; gap: 4px; min-width: min(160px, 100%); }
 .control, .filters select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--metal-edge); background: var(--metal-control); color: var(--metal-ink); font: inherit; }
 .control:disabled { opacity: .5; }
@@ -12,7 +12,7 @@
 .results p { margin: 0; font-size: .85em; }
 .resultActions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
 .queueAnchor { position: relative; flex: none; white-space: nowrap; }
-.queueAnchor > button { min-height: 35px; }
+.queueAnchor > button { min-height: 35px; font: var(--text-control)/1.2 var(--font-ui); }
 .queue { position: absolute; z-index: 20; right: 0; top: calc(100% + 8px); color: var(--metal-ink); background: #bdc9c0; border: 1px solid var(--metal-edge); padding: 12px; width: min(370px, 85vw); max-height: 60dvh; overflow: auto; box-shadow: 0 10px 24px #13201946; }
 .queue ol { padding-inline-start: 20px; }
 .queue li { margin-block: 6px; }

@@ -86,6 +86,21 @@
   background-position: center;
 }
 
+.catalogLabel {
+  position: absolute;
+  inset: 14% 8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  color: #dce6dc;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: 16px/1.18 var(--font-ui);
+}
+.catalogLabel small { font-size: .78em; }
+
 .hinge {
   position: absolute;
   inset: 3px auto 3px 2px;

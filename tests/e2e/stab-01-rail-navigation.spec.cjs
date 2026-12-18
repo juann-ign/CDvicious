@@ -21,6 +21,7 @@ async function openDesktop(page, width = 1280, height = 800) {
     await expect(navigation(page)).toBeVisible({ timeout: 90_000 });
     await expect(panels(page)).toHaveCount(5, { timeout: 90_000 });
     await expect(page.locator('[data-rail-ready="true"]')).toBeVisible({ timeout: 90_000 });
+    await expect.poll(() => new URL(page.url()).searchParams.has("chapter")).toBe(false);
     await expect(chapterButton(page, "Deck")).toHaveAttribute("aria-current", "location");
   } else {
     await expect(page.locator("main")).toBeVisible();
@@ -175,7 +176,7 @@ test("long navigation visibly crosses every chapter and keeps the VFD unobstruct
   expect(await page.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches))
     .toBe(false);
   const navBox = await navigation(page).boundingBox();
-  const vfd = page.getByTestId("deck-now-playing");
+  const vfd = page.getByRole("group", { name: "Pantalla del equipo" });
   await expect(vfd).toBeVisible();
   const vfdBox = await vfd.boundingBox();
   expect(navBox).not.toBeNull();
@@ -222,6 +223,10 @@ test("long navigation visibly crosses every chapter and keeps the VFD unobstruct
     window.__cdvStopRailMotionSampler = true;
   });
   const samples = await page.evaluate(() => window.__cdvRailMotionSamples);
+  const footerVfd = page.getByTestId("deck-now-playing");
+  await expect(footerVfd).toBeVisible();
+  const footerBox = await footerVfd.boundingBox();
+  expect(navBox.y + navBox.height + 8).toBeLessThan(footerBox.y);
   expect(samples.length, "La navegación larga debe producir muestras durante varios frames").toBeGreaterThan(20);
 
   for (const index of [1, 2, 3]) {

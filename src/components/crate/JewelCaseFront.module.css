@@ -45,8 +45,10 @@
 }
 
 .art { object-fit: cover; }
-.case[data-spotify-artwork] .art { object-fit: contain; }
+.case[data-spotify-artwork] .art { object-fit: contain; border-radius: 8px; }
 .case[data-spotify-artwork] .cover > span { display: none; }
+.case[data-spotify-artwork] .edge { background: none; }
+.case[data-spotify-artwork]:hover, .case[data-spotify-artwork]:focus-visible { transform: none; }
 .edge { z-index: 3; }
 
 /* Match the 39px text allowance used by collectionLayout. */

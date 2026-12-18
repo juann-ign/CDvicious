@@ -60,7 +60,7 @@
 }
 .artistOption { min-height: 84px; background: #a1c79313; }
 .art { position: relative; display: grid; place-items: center; flex: none; width: 54px; height: 54px; overflow: hidden; border: 1px solid #b4c6a970; background: #3b5040; }
-.art img { object-fit: cover; }
+.art img { object-fit: contain; border-radius: 4px; }
 .art svg { width: 34px; height: 34px; stroke: #bcccb1; stroke-width: 1.2; }
 .artistArt { width: 60px; height: 60px; }
 .optionText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }

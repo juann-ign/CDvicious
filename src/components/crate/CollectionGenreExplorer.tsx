@@ -84,7 +84,7 @@ export function CollectionGenreExplorer({ groups, selected, status, onFilter, on
           {visible.map((group) => {
             const covers = representativeGenreAlbums(group.albums);
             return <li key={group.id} className={styles.group}>
-              <ul className={styles.stack} aria-label={`Álbumes de ${group.id}`}>
+              <ul className={styles.stack} data-spotify-static={process.env.NEXT_PUBLIC_SPOTIFY_MOCK !== "1" || undefined} aria-label={`Álbumes de ${group.id}`}>
                 {covers.map((album, index) => <li key={album.id} style={{ "--offset": index, "--layer": covers.length - index } as CSSProperties}>
                   <JewelCaseFront album={album} onSelect={() => { close(); onAlbum(album); }} />
                   <span className={styles.inspection} aria-hidden="true">

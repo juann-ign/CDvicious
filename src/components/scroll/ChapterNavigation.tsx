@@ -4,6 +4,7 @@ import { useRailActions, useRailNavigation } from "./RailContext";
 import { useSpotifyPlayer } from "@/components/SpotifyPlayerProvider";
 import { UserProfileChip } from "@/components/UserProfileChip";
 import { AlbumQueuePanel } from "@/components/crate/AlbumQueue";
+import { SpotifyBrand } from "@/components/SpotifyAlbumCredit";
 import { useAlbumDetailActions } from "@/components/crate/AlbumDetailNavigation";
 import { useCatalogNavigation } from "@/components/crate/CatalogNavigation";
 import { NavCatalogSearch } from "@/components/NavCatalogSearch";
@@ -73,10 +74,10 @@ export function ChapterNavigation() {
           <div className={styles.connection} data-ready={isReady} role="status"
             aria-label={`Reproductor web ${isReady ? "listo" : "sin conectar"}`}
             title={`Reproductor web ${isReady ? "listo" : "sin conectar"}`}>
-            <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            {process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1" ? <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
               <path d="M4 12v-1a7 7 0 0 1 14 0v1M4 12h3v6H5a1 1 0 0 1-1-1zm14 0h-3v6h2a1 1 0 0 0 1-1z" />
-            </svg>
-            <span aria-hidden="true">{isReady ? "Salida web lista" : "Salida sin conexión"}</span>
+            </svg> : <a href="https://open.spotify.com/" target="_blank" rel="noreferrer" data-spotify-brand aria-label="Abrir Spotify"><SpotifyBrand /></a>}
+            {process.env.NEXT_PUBLIC_SPOTIFY_MOCK === "1" && <span aria-hidden="true">{isReady ? "Salida web lista" : "Salida sin conexión"}</span>}
             <i aria-hidden="true" />
           </div>
         )}

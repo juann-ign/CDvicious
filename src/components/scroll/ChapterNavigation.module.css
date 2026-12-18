@@ -30,6 +30,8 @@
 .connection svg { flex: none; width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.45; }
 .connection i { flex: none; width: 6px; height: 6px; background: #4d5b47; box-shadow: 0 0 0 1px #2b382777; }
 .connection[data-ready="true"] i { background: var(--color-phosphor); box-shadow: 0 0 0 1px #4b6931, 0 0 8px var(--color-phosphor-glow); }
+.connection:has([data-spotify-brand]) { padding-inline: 0 7px; gap: 2px; }
+.connection [data-spotify-brand] { display: block; }
 .navigation {
   display: flex;
   align-items: center;
@@ -107,6 +109,7 @@
 @media (max-width: 1500px) {
   .connection { gap: 5px; padding-inline: 7px; }
   .connection span { display: none; }
+  .trailing:has([data-spotify-brand]) .profile :global([data-user-profile-name]) { display: none; }
 }
 
 @media (max-width: 1100px) {
