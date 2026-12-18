@@ -1,28 +1,39 @@
 # CDvicious
 
-Reproductor de discos con Deck, Split con booklet, Batea, Colección y Mixtape. El buscador del nav abre fichas de álbumes o la discografía de un artista.
+CDvicious convierte una colección de álbumes en un equipo de CD de escritorio. Abrí una caja de acrílico desde Colección, Batea o la discografía del artista. Reproducí el álbum en Deck, leé el booklet en Split y explorá por género en Tuner. El Cargador conserva un orden manual de álbumes pendientes durante la sesión.
 
-## Desarrollo local
+![Vista Split de CDvicious con el álbum ficticio Neon Rooms](docs/release/cdvicious-split.webp)
 
-Instalá las dependencias del lockfile con `npm ci`. Elegí una configuración al preparar un checkout nuevo. Si ya tenés un `.env.local`, conservá sus credenciales y ajustá solo las variables que necesitás.
+## Desarrollo y demo
 
-| Modo | Plantilla para `.env.local` | Datos y reproducción |
+Requiere Node.js 24 y npm. Instalá el lockfile con `npm ci`. El layout principal está diseñado para desktop.
+
+| Modo | Plantilla | Datos y reproducción |
 | --- | --- | --- |
-| Mock | `.env.local.mock.example` | Catálogo, letras y transporte simulados localmente |
-| Spotify | `.env.local.example` | Cuenta y dispositivo autorizados en Spotify |
+| Demo | `.env.local.mock.example` | Catálogo, letras y transporte ficticios. Se puede usar sin Spotify. |
+| Spotify | `.env.local.example` | Cuenta y dispositivo autorizados. Requiere credenciales de servidor y callback registrado. |
 
-Para el modo Spotify, completá `SPOTIFY_CLIENT_ID` y `SPOTIFY_CLIENT_SECRET` en el servidor. Registrá el valor exacto de `SPOTIFY_REDIRECT_URI` en el Dashboard de tu aplicación. La plantilla usa `http://127.0.0.1:3002/api/auth/callback`.
+Copiá la plantilla elegida a `.env.local`, conservando cualquier configuración privada existente. Para desarrollo ejecutá `npm run dev` y abrí [CDvicious local](http://127.0.0.1:3002). Para una candidata local de producción ejecutá `npm run build` seguido de `npm run start -- -H 127.0.0.1 -p 3030`.
 
-Ejecutá `npm run dev` y abrí [CDvicious local](http://127.0.0.1:3002). Los flags `NEXT_PUBLIC_SPOTIFY_MOCK` y `NEXT_PUBLIC_ENABLE_RAIL` se incorporan al compilar. Reiniciá el servidor de desarrollo o reconstruí producción después de cambiarlos. Para usar ambos modos a la vez, dales checkouts y puertos distintos para que cada uno tenga su propio `.next`.
+Los flags `NEXT_PUBLIC_ENABLE_RAIL` y `NEXT_PUBLIC_SPOTIFY_MOCK` se incorporan durante el build. Usá un checkout y una carpeta `.next` por modo para ejecutarlos simultáneamente. En Spotify, `NEXT_PUBLIC_DEMO_URL` apunta al build independiente de la demo. El registro del callback distingue `127.0.0.1` de `localhost`.
+
+## Primer recorrido
+
+1. Buscá **Neon Rooms** en Colección, abrí la caja y reproducí el álbum.
+2. Pasá a Split y elegí **Mapa de azoteas** desde **Pistas** para leer su letra larga.
+3. Abrí **Más discos** y alterná entre la discografía del artista y álbumes guardados de otros artistas con géneros compartidos.
+4. Explorá la familia **electronic** y el estilo **synth-pop** en Tuner. Agregá un álbum al Cargador y elegí cuándo reproducirlo.
+
+## Arquitectura y límites
+
+El rail horizontal mantiene un equipo persistente en Deck y Split. El vuelo y el transporte comparten un ejecutor que confirma el álbum y dispositivo mediante un snapshot fresco. La metadata se consulta por identidad y llega de manera independiente. Las afinidades de Tuner y Más discos usan evidencia de álbum y distinguen los géneros heredados del artista.
+
+El Cargador guarda las entradas por cuenta o modo demo en `sessionStorage`. El espectro del VFD y el movimiento de los parlantes son simulaciones visuales. Spotify maneja el audio real y puede omitir géneros o limitar la cuota. La cobertura del índice público es parcial.
 
 ## Verificación
 
-- `npm test` comprueba los tipos. `npm run test:unit` ejecuta las pruebas de contratos y lógica.
-- `npm run build` genera el build de producción.
-- Para las pruebas de navegador, prepará un build mock, instalá Chromium con `npx playwright install chromium` y ejecutá `npm run test:e2e`. Por defecto el runner inicia el build en el puerto 3002.
-- Para probar un mock que ya esté levantado, definí `CDV_TEST_BASE_URL` con su URL, por ejemplo `http://127.0.0.1:3020`. Podés elegir una spec con `npm run test:e2e -- tests/e2e/nav-catalog-search.spec.cjs`.
-- Las trazas y capturas de pruebas fallidas quedan en `test-results/`. Para una revisión visual, usá `QA_EVIDENCE=1` al iniciar Playwright. Ese modo también graba video y conserva las corridas exitosas.
+- `npm run lint`, `npm test`, `npm run test:unit`, `npm run test:playback-contract` y `npm run build`.
+- `npx playwright install chromium` instala el navegador de QA.
+- Definí `CDV_TEST_BASE_URL` para verificar un servidor mock ya levantado. Ejecutá `npm run test:e2e -- tests/e2e/cierre-v1.spec.cjs` para el recorrido integrado. `QA_EVIDENCE=1` conserva la grabación y las trazas en `test-results/`.
 
-## Recorrido de prueba
-
-En Colección, abrí **Neon Rooms**, reproducí el álbum y pasá a Split. **Track listing** permite elegir *Mapa de azoteas* para probar una letra larga. En Batea podés recorrer los discos con el mouse o el teclado. Para verificar en Spotify la salida de audio, el dispositivo y los álbumes guardados, iniciá sesión desde el perfil.
+Las decisiones, los resultados y la configuración de publicación están en [el informe de cierre](docs/release/cierre-v1.md).
