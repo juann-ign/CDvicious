@@ -21,6 +21,7 @@ function load(file) {
       "./useMarqueeBelt": "src/hooks/useMarqueeBelt.ts",
       "@/hooks/useMarqueeBelt": "src/hooks/useMarqueeBelt.ts",
       "./JewelSpine": "src/components/crate/JewelSpine.tsx",
+      "@/lib/spotifyArtwork": "src/lib/spotifyArtwork.ts",
     };
     if (files[name]) return load(files[name]);
     throw new Error(`Unexpected dependency ${name}`);

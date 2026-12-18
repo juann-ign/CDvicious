@@ -27,6 +27,7 @@ function load(file) {
     if (name.endsWith('bateaAlbums')) return { bateaAlbums: (items) => items };
     if (name.endsWith('JewelFlyout')) return { JewelFlyout: () => null };
     if (name === './CrateShelf') return load('src/components/crate/CrateShelf.tsx');
+    if (name === '@/lib/spotifyArtwork') return load('src/lib/spotifyArtwork.ts');
     if (name === './JewelSpine') return load('src/components/crate/JewelSpine.tsx');
     throw new Error(`Unexpected dependency ${name}`);
   };
